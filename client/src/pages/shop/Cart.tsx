@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Empty } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useCart } from '../../lib/cart';
+import { useShop } from '../../lib/settings';
 import { inr } from '../../lib/format';
 import type { Quote } from '../../lib/types';
 
 export default function Cart() {
   const { items, setQty, remove } = useCart();
+  const { settings } = useShop();
   const nav = useNavigate();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState('');
@@ -36,10 +38,23 @@ export default function Cart() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="mb-4 text-2xl font-bold">Shopping cart</h1>
+      <h1 className="mb-4 text-3xl font-extrabold tracking-tight text-night-900">Your cart</h1>
+      {quote && settings && (
+        <div className="mb-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
+          {quote.shippingCharge > 0 ? (
+            <div className="text-sm font-semibold text-night-900">Add {inr(Math.max(0, settings.shipping.freeAbove - (quote.subtotal - quote.discount)))} more for FREE delivery</div>
+          ) : (
+            <div className="text-sm font-semibold text-green-700">You get FREE delivery on this order</div>
+          )}
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="unity-gradient h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((quote.subtotal - quote.discount) / Math.max(1, settings.shipping.freeAbove)) * 100)}%` }} />
+          </div>
+          {quote.mrpTotal > quote.subtotal && <div className="mt-2 text-xs font-semibold text-green-700">You are saving {inr(quote.mrpTotal - quote.subtotal)} on MRP</div>}
+        </div>
+      )}
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-6 md:grid-cols-[1fr_320px]">
-        <div className="card divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70">
           {items.map((i) => {
             const line = quote?.lines.find((l) => l.sku === i.sku);
             return (
@@ -74,7 +89,7 @@ export default function Cart() {
             );
           })}
         </div>
-        <div className="card h-fit p-4 text-sm">
+        <div className="h-fit rounded-2xl bg-white p-5 text-sm ring-1 ring-slate-200/70 md:sticky md:top-36">
           <div className="mb-3 text-base font-bold">Price details</div>
           {quote && (
             <div className="space-y-2">
@@ -99,7 +114,7 @@ export default function Cart() {
               <div className="text-xs text-slate-500">Apply coupons at checkout. GST included.</div>
             </div>
           )}
-          <button className="btn-primary mt-4 w-full" disabled={!quote || short.length > 0} onClick={() => nav('/checkout')}>
+          <button className="btn mt-4 w-full rounded-2xl bg-night-900 py-3 text-white hover:bg-night-700" disabled={!quote || short.length > 0} onClick={() => nav('/checkout')}>
             Checkout
           </button>
         </div>
