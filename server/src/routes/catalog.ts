@@ -5,6 +5,8 @@ import { env, razorpayLive, shiprocketLive } from '../config/env.js';
 import { optionalAuth } from '../middleware/auth.js';
 import { Brand } from '../models/Brand.js';
 import { Category } from '../models/Category.js';
+import { Coupon } from '../models/Coupon.js';
+import { Location } from '../models/Location.js';
 import { Inventory } from '../models/Inventory.js';
 import { Product } from '../models/Product.js';
 import { Review } from '../models/Review.js';
@@ -55,6 +57,17 @@ r.get('/categories', async (_req, res) => {
   const counts = await Product.aggregate([{ $match: { isActive: true, onlineVisible: true } }, { $group: { _id: '$category', n: { $sum: 1 } } }]);
   const byId = new Map(counts.map((c) => [String(c._id), c.n]));
   res.json({ categories: cats.map((c) => ({ ...c, productCount: byId.get(String(c._id)) || 0 })) });
+});
+
+r.get('/stores', async (_req, res) => {
+  res.json({ stores: await Location.find({ type: 'store', isActive: true }, 'name code phone address').sort({ name: 1 }).lean() });
+});
+
+/** Active website coupons for the offers strip (codes are public by design). */
+r.get('/offers', async (_req, res) => {
+  const now = new Date();
+  const items = await Coupon.find({ isActive: true, channels: 'online', $and: [{ $or: [{ startsAt: null }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] }] }, 'code description type value maxDiscount minOrder firstOrderOnly usageLimit usedCount').sort({ createdAt: -1 }).limit(10).lean();
+  res.json({ offers: items.filter((c) => !c.usageLimit || c.usedCount < c.usageLimit).map(({ usageLimit: _l, usedCount: _u, ...c }) => c) });
 });
 
 r.get('/brands', async (_req, res) => {

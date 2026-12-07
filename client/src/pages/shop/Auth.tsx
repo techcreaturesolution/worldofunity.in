@@ -6,9 +6,20 @@ import { useAuth } from '../../lib/auth';
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      <div className="card p-6">
-        <h1 className="mb-4 text-xl font-bold">{title}</h1>
+    <div className="mx-auto grid max-w-5xl gap-0 px-4 py-10 md:grid-cols-2">
+      <div className="unity-gradient relative hidden overflow-hidden rounded-l-[28px] p-10 text-white md:block">
+        <div className="text-xs font-bold uppercase tracking-widest text-white/70">World of Unity</div>
+        <div className="mt-3 text-3xl font-extrabold leading-tight">Everything you love, online and in our stores.</div>
+        <ul className="mt-8 space-y-3 text-sm text-white/90">
+          <li>✓ Track every order and courier update</li>
+          <li>✓ Save addresses for one-tap checkout</li>
+          <li>✓ Wishlist and exclusive member coupons</li>
+          <li>✓ Cash on Delivery and easy returns</li>
+        </ul>
+        <div className="absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-white/10" />
+      </div>
+      <div className="rounded-[28px] bg-white p-8 ring-1 ring-slate-200/70 md:rounded-l-none">
+        <h1 className="mb-6 text-2xl font-extrabold tracking-tight text-night-900">{title}</h1>
         {children}
       </div>
     </div>

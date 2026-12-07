@@ -15,6 +15,7 @@ import Home from './pages/shop/Home';
 import Listing from './pages/shop/Listing';
 import Policy from './pages/shop/Policy';
 import ProductPage from './pages/shop/ProductPage';
+import Stores from './pages/shop/Stores';
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />
         <Route path="page/:page" element={<Policy />} />
+        <Route path="stores" element={<Stores />} />
         <Route path="account" element={<AccountLayout />}>
           <Route index element={<MyOrders />} />
           <Route path="orders" element={<MyOrders />} />

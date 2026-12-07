@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import Icon from '../../components/Icon';
 import ProductCard from '../../components/ProductCard';
 import { Alert, Loading, Stars } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
@@ -33,6 +34,10 @@ export default function ProductPage() {
   const [msg, setMsg] = useState('');
   const [wish, setWish] = useState(false);
   const [review, setReview] = useState({ rating: 5, title: '', comment: '' });
+  const [offers, setOffers] = useState<{ code: string; description: string }[]>([]);
+  useEffect(() => {
+    api.get('/shop/offers').then((r) => setOffers(r.data.offers));
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -109,7 +114,7 @@ export default function ProductPage() {
       </div>
       <div className="grid gap-8 md:grid-cols-2">
         <div>
-          <div className="card aspect-square overflow-hidden">{p.images[img] && <img src={p.images[img]} alt={p.name} className="h-full w-full object-cover" />}</div>
+          <div className="aspect-square overflow-hidden rounded-[28px] bg-white ring-1 ring-slate-200/70 md:sticky md:top-36">{p.images[img] && <img src={p.images[img]} alt={p.name} className="h-full w-full object-cover" />}</div>
           {p.images.length > 1 && (
             <div className="mt-3 flex gap-2">
               {p.images.map((src, i) => (
@@ -122,12 +127,12 @@ export default function ProductPage() {
         </div>
         <div>
           {p.brand && typeof p.brand === 'object' && <div className="text-sm font-semibold uppercase text-brand-700">{p.brand.name}</div>}
-          <h1 className="text-2xl font-bold text-slate-900">{p.name}</h1>
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-night-900">{p.name}</h1>
           {p.ratingCount > 0 && <Stars value={p.ratingAvg} count={p.ratingCount} />}
           <p className="mt-2 text-slate-600">{p.shortDescription}</p>
           {variant && (
             <div className="mt-4 flex items-baseline gap-3">
-              <span className="text-3xl font-bold">{inr(variant.price)}</span>
+              <span className="text-4xl font-extrabold text-night-900">{inr(variant.price)}</span>
               {variant.mrp > variant.price && (
                 <>
                   <span className="text-slate-400 line-through">{inr(variant.mrp)}</span>
@@ -137,6 +142,16 @@ export default function ProductPage() {
             </div>
           )}
           <div className="text-xs text-slate-500">Inclusive of all taxes</div>
+          {offers.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-brand-50 p-4">
+              <div className="mb-2 text-xs font-bold uppercase tracking-widest text-brand-700">Available offers</div>
+              {offers.slice(0, 3).map((o) => (
+                <div key={o.code} className="flex items-center gap-2 py-0.5 text-sm text-night-900">
+                  <Icon name="tag" className="h-4 w-4 text-brand-600" /> {o.description} <span className="rounded bg-white px-1.5 font-mono text-xs font-bold">{o.code}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {p.optionNames.map((name) => (
             <div key={name} className="mt-4">
               <div className="label">{name}</div>
@@ -159,10 +174,10 @@ export default function ProductPage() {
                 <option key={i + 1}>{i + 1}</option>
               ))}
             </select>
-            <button className="btn-outline flex-1" disabled={!variant || stock < 1} onClick={() => add(false)}>
+            <button className="btn flex-1 rounded-2xl bg-brand-600 py-3 text-white hover:bg-brand-700" disabled={!variant || stock < 1} onClick={() => add(false)}>
               Add to cart
             </button>
-            <button className="btn-primary flex-1" disabled={!variant || stock < 1} onClick={() => add(true)}>
+            <button className="btn flex-1 rounded-2xl bg-night-900 py-3 text-white hover:bg-night-700" disabled={!variant || stock < 1} onClick={() => add(true)}>
               Buy now
             </button>
             <button className="btn-outline" onClick={toggleWish} title="Wishlist">
@@ -181,7 +196,7 @@ export default function ProductPage() {
               </Alert>
             </div>
           )}
-          <div className="card mt-6 p-4">
+          <div className="mt-6 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
             <div className="label">Check delivery</div>
             <div className="flex gap-2">
               <input className="input" placeholder="Enter pincode" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
@@ -190,6 +205,18 @@ export default function ProductPage() {
               </button>
             </div>
             {pinInfo && <div className="mt-2 text-sm">{pinInfo}</div>}
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-slate-600">
+              {[
+                ['truck', 'Fast delivery'],
+                [p.codAllowed ? 'cash' : 'shield', p.codAllowed ? 'COD available' : 'Prepaid only'],
+                ['return', p.returnable ? 'Easy returns' : 'No returns'],
+              ].map(([ic, t]) => (
+                <div key={t} className="rounded-xl bg-slate-50 p-2">
+                  <Icon name={ic} className="mx-auto mb-1 h-5 w-5 text-brand-600" />
+                  {t}
+                </div>
+              ))}
+            </div>
             <ul className="mt-3 space-y-1 text-xs text-slate-500">
               <li>{p.codAllowed ? 'Cash on Delivery eligible' : 'Prepaid only'}</li>
               <li>{p.returnable ? 'Easy returns' : 'Not returnable'}</li>
@@ -200,13 +227,13 @@ export default function ProductPage() {
       </div>
 
       {p.description && (
-        <section className="card mt-8 p-5">
+        <section className="mt-10 rounded-[28px] bg-white p-6 ring-1 ring-slate-200/70">
           <h2 className="mb-2 text-lg font-bold">Product details</h2>
           <div className="whitespace-pre-line text-sm text-slate-700">{p.description}</div>
         </section>
       )}
 
-      <section className="card mt-6 p-5">
+      <section className="mt-6 rounded-[28px] bg-white p-6 ring-1 ring-slate-200/70">
         <h2 className="mb-3 text-lg font-bold">Ratings &amp; reviews</h2>
         {data.reviews.length === 0 && <p className="text-sm text-slate-500">No reviews yet.</p>}
         {data.reviews.map((r) => (
