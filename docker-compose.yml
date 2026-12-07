@@ -1,0 +1,17 @@
+services:
+  mongo:
+    image: mongo:7
+    volumes: [mongo-data:/data/db]
+  app:
+    build: .
+    depends_on: [mongo]
+    ports: ['5000:5000']
+    env_file: [server/.env]
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/worldofunity
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    volumes: [uploads:/app/uploads]
+volumes:
+  mongo-data:
+  uploads:
