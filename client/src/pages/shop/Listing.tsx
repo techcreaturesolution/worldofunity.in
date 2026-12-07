@@ -24,6 +24,7 @@ export default function Listing() {
   const [error, setError] = useState('');
   const [min, setMin] = useState(params.get('minPrice') || '');
   const [max, setMax] = useState(params.get('maxPrice') || '');
+  const [filters, setFilters] = useState(false);
 
   useEffect(() => {
     api.get('/shop/brands').then((r) => setBrands(r.data.brands));
@@ -59,7 +60,7 @@ export default function Listing() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
-      <div className="mb-1 text-xs text-slate-500">
+      <div className="mb-1 text-xs font-medium text-slate-400">
         <Link to="/" className="hover:underline">
           Home
         </Link>
@@ -73,9 +74,26 @@ export default function Listing() {
         )}
         {current && ` / ${current.name}`}
       </div>
-      <h1 className="mb-4 text-2xl font-bold">{title}</h1>
-      <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-        <aside className="space-y-5 text-sm">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3 rounded-[28px] bg-white p-6 ring-1 ring-slate-200/70">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-night-900">{title}</h1>
+          {current?.description && <p className="mt-1 max-w-2xl text-sm text-slate-500">{current.description}</p>}
+        </div>
+        {children.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {children.map((c) => (
+              <Link key={c._id} to={`/category/${c.slug}`} className="chip hover:border-brand-500 hover:text-brand-700">
+                {c.name}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+      <button className="btn-outline mb-4 md:hidden" onClick={() => setFilters(!filters)}>
+        {filters ? 'Hide filters' : 'Filters'}
+      </button>
+      <div className="grid gap-6 md:grid-cols-[240px_1fr]">
+        <aside className={`${filters ? 'block' : 'hidden'} h-fit space-y-6 rounded-2xl bg-white p-5 text-sm ring-1 ring-slate-200/70 md:sticky md:top-36 md:block`}>
           {children.length > 0 && (
             <div>
               <div className="label">Categories</div>
@@ -128,8 +146,25 @@ export default function Listing() {
           </label>
         </aside>
         <section>
-          <div className="mb-3 flex items-center justify-between text-sm">
-            <span className="text-slate-500">{data ? `${data.total} products` : ''}</span>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-night-900">{data ? `${data.total} products` : ''}</span>
+              {selectedBrands.map((b) => (
+                <button key={b} className="chip" onClick={() => set('brand', selectedBrands.filter((x) => x !== b).join(',') || null)}>
+                  {b} ×
+                </button>
+              ))}
+              {(params.get('minPrice') || params.get('maxPrice')) && (
+                <button className="chip" onClick={() => { const n = new URLSearchParams(params); n.delete('minPrice'); n.delete('maxPrice'); setParams(n); setMin(''); setMax(''); }}>
+                  ₹{params.get('minPrice') || 0} – ₹{params.get('maxPrice') || '∞'} ×
+                </button>
+              )}
+              {params.get('inStock') && (
+                <button className="chip" onClick={() => set('inStock', null)}>
+                  In stock ×
+                </button>
+              )}
+            </div>
             <select className="input w-auto" value={params.get('sort') || 'newest'} onChange={(e) => set('sort', e.target.value)}>
               <option value="newest">Newest</option>
               <option value="popular">Popularity</option>
@@ -146,7 +181,7 @@ export default function Listing() {
             <Empty>No products match your filters.</Empty>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
                 {data.items.map((p) => (
                   <ProductCard key={p._id} p={p} />
                 ))}
