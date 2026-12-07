@@ -16,6 +16,12 @@
   .table th { @apply border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase text-slate-500; }
   .table td { @apply border-b border-slate-100 px-3 py-2 align-top; }
   .link { @apply text-brand-700 hover:underline; }
+  .unity-gradient { background-image: linear-gradient(120deg, #f97316 0%, #f43f5e 45%, #8b5cf6 100%); }
+  .unity-text { @apply bg-clip-text text-transparent unity-gradient; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700; }
+  .section-title { @apply text-xl font-extrabold tracking-tight text-night-900 md:text-2xl; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 @media print {
