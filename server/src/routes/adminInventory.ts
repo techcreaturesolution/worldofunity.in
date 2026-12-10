@@ -30,6 +30,7 @@ const locationInput = z.object({
   email: z.string().max(100).default(''),
   address: z.object({ line1: z.string().max(200).default(''), line2: z.string().max(200).default(''), city: z.string().max(80).default(''), state: z.string().max(80).default(''), pincode: z.string().max(10).default('') }).default({ line1: '', line2: '', city: '', state: '', pincode: '' }),
   gstin: z.string().max(20).default(''),
+  image: z.string().max(500).default(''),
   fulfilsOnline: z.boolean().default(false),
   shiprocketPickup: z.string().max(60).default(''),
   isActive: z.boolean().default(true),

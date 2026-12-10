@@ -2,7 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { requirePerm } from '../middleware/auth.js';
-import { csvUpload, imageUpload } from '../middleware/upload.js';
+import { csvUpload, imageUpload, storeUploadedImages } from '../middleware/upload.js';
 import { Brand } from '../models/Brand.js';
 import { Category } from '../models/Category.js';
 import { PERMISSIONS } from '../models/constants.js';
@@ -30,7 +30,8 @@ async function uniqueSlug(model: mongoose.Model<{ slug: string }>, base: string,
 r.post('/uploads', manage, imageUpload.array('files', 10), async (req, res) => {
   const files = (req.files as Express.Multer.File[]) || [];
   if (!files.length) throw new HttpError(400, 'Choose at least one image');
-  res.status(201).json({ urls: files.map((f) => `/uploads/${f.filename}`) });
+  const urls = await storeUploadedImages(files);
+  res.status(201).json({ urls });
 });
 
 /* ---------- categories ---------- */
@@ -169,7 +170,17 @@ r.get('/products', async (req, res) => {
     const rx = new RegExp(escapeRegex(q.q), 'i');
     filter.$or = [{ name: rx }, { 'variants.sku': rx }, { 'variants.barcode': q.q }];
   }
-  if (q.category) filter.category = q.category;
+  if (q.category) {
+    const allCats = await Category.find({}, { _id: 1, parent: 1 }).lean();
+    const ids: unknown[] = [];
+    const walk = (id: string) => {
+      const hit = allCats.find((c) => String(c._id) === id);
+      if (hit) ids.push(hit._id);
+      allCats.filter((c) => String(c.parent) === id).forEach((c) => walk(String(c._id)));
+    };
+    walk(q.category);
+    filter.category = { $in: ids.length ? ids : [q.category] };
+  }
   if (q.status !== 'all') filter.isActive = q.status === 'active';
   const [items, total] = await Promise.all([
     Product.find(filter).populate('category', 'name').populate('brand', 'name').sort({ updatedAt: -1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(),

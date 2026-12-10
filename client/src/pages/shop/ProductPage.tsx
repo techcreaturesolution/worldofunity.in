@@ -34,6 +34,7 @@ export default function ProductPage() {
   const [msg, setMsg] = useState('');
   const [wish, setWish] = useState(false);
   const [review, setReview] = useState({ rating: 5, title: '', comment: '' });
+  const [showReviews, setShowReviews] = useState(true);
   const [offers, setOffers] = useState<{ code: string; description: string }[]>([]);
   useEffect(() => {
     api.get('/shop/offers').then((r) => setOffers(r.data.offers));
@@ -114,20 +115,70 @@ export default function ProductPage() {
       </div>
       <div className="grid gap-8 md:grid-cols-2">
         <div>
-          <div className="aspect-square overflow-hidden rounded-[28px] bg-white ring-1 ring-slate-200/70 md:sticky md:top-36">{p.images[img] && <img src={p.images[img]} alt={p.name} className="h-full w-full object-cover" />}</div>
-          {p.images.length > 1 && (
-            <div className="mt-3 flex gap-2">
-              {p.images.map((src, i) => (
-                <button key={src} onClick={() => setImg(i)} className={`h-16 w-16 overflow-hidden rounded border-2 ${i === img ? 'border-brand-600' : 'border-transparent'}`}>
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
+          <div className="md:sticky md:top-24">
+            <div className="relative aspect-square overflow-hidden bg-white ring-1 ring-slate-200/70">
+              {p.images[img] && <img src={p.images[img]} alt={p.name} className="h-full w-full object-cover" />}
+              {p.images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous image"
+                    onClick={() => setImg((i) => (i - 1 + p.images.length) % p.images.length)}
+                    className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md transition hover:bg-white"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next image"
+                    onClick={() => setImg((i) => (i + 1) % p.images.length)}
+                    className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md transition hover:bg-white"
+                  >
+                    ›
+                  </button>
+                </>
+              )}
             </div>
-          )}
+            {p.images.length > 1 && (
+              <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1">
+                {p.images.map((src, i) => (
+                  <button
+                    key={`${src}-${i}`}
+                    type="button"
+                    onClick={() => setImg(i)}
+                    className={`h-20 w-20 shrink-0 overflow-hidden border-2 bg-white transition ${
+                      i === img ? 'border-[#C6522C] ring-2 ring-[#C6522C]/20' : 'border-slate-200 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={src} alt={`${p.name} ${i + 1}`} className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <div>
           {p.brand && typeof p.brand === 'object' && <div className="text-sm font-semibold uppercase text-brand-700">{p.brand.name}</div>}
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-night-900">{p.name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-night-900">{p.name}</h1>
+            {!variant ? (
+              <span className="rounded-md border border-amber-300 bg-amber-50/80 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                Unavailable
+              </span>
+            ) : stock > 0 ? (
+              <span
+                className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                  stock <= 5 ? 'border-amber-300 bg-amber-50/80 text-amber-800' : 'border-emerald-600/25 bg-emerald-50/80 text-emerald-700'
+                }`}
+              >
+                {stock <= 5 ? `Only ${stock} left` : 'In stock'}
+              </span>
+            ) : (
+              <span className="rounded-md border border-red-300 bg-red-50/80 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                Out of stock
+              </span>
+            )}
+          </div>
           {p.ratingCount > 0 && <Stars value={p.ratingAvg} count={p.ratingCount} />}
           <p className="mt-2 text-slate-600">{p.shortDescription}</p>
           {variant && (
@@ -167,8 +218,7 @@ export default function ProductPage() {
               </div>
             </div>
           ))}
-          <div className="mt-4 text-sm">{!variant ? <span className="text-amber-700">This combination is not available</span> : stock > 0 ? <span className="text-green-700">{stock <= 5 ? `Only ${stock} left` : 'In stock'}</span> : <span className="text-red-600">Out of stock</span>}</div>
-          <div className="mt-4 flex items-center gap-3">
+          <div className="mt-5 flex items-center gap-3">
             <select className="input w-20" value={qty} onChange={(e) => setQty(Number(e.target.value))}>
               {Array.from({ length: Math.max(1, Math.min(10, stock)) }, (_, i) => (
                 <option key={i + 1}>{i + 1}</option>
@@ -197,7 +247,7 @@ export default function ProductPage() {
             </div>
           )}
           <div className="mt-6 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
-            <div className="label">Check delivery</div>
+            <div className="label">Check Delivery Availability</div>
             <div className="flex gap-2">
               <input className="input" placeholder="Enter pincode" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
               <button className="btn-outline" onClick={checkPin} disabled={pin.length !== 6}>
@@ -227,45 +277,169 @@ export default function ProductPage() {
       </div>
 
       {p.description && (
-        <section className="mt-10 rounded-[28px] bg-white p-6 ring-1 ring-slate-200/70">
-          <h2 className="mb-2 text-lg font-bold">Product details</h2>
-          <div className="whitespace-pre-line text-sm text-slate-700">{p.description}</div>
+        <section className="mt-10 border-t border-[#E5D7CE] pt-7">
+          <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Product details</h2>
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">{p.description}</p>
         </section>
       )}
 
-      <section className="mt-6 rounded-[28px] bg-white p-6 ring-1 ring-slate-200/70">
-        <h2 className="mb-3 text-lg font-bold">Ratings &amp; reviews</h2>
-        {data.reviews.length === 0 && <p className="text-sm text-slate-500">No reviews yet.</p>}
-        {data.reviews.map((r) => (
-          <div key={r._id} className="border-b border-slate-100 py-3 text-sm">
-            <Stars value={r.rating} /> <b>{r.title}</b>
-            <p className="text-slate-700">{r.comment}</p>
-            <div className="text-xs text-slate-500">
-              {r.userName} · {date(r.createdAt)} {r.verifiedPurchase && '· Verified purchase'}
+      <section className="mt-8 border-t border-[#E5D7CE] pt-7">
+        <button
+          type="button"
+          onClick={() => setShowReviews((v) => !v)}
+          aria-expanded={showReviews}
+          className="flex w-full items-center justify-between gap-3 text-left"
+        >
+          <div className="flex items-center gap-2.5">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`h-5 w-5 shrink-0 text-slate-800 transition-transform duration-200 ${showReviews ? 'rotate-180' : ''}`}
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Ratings &amp; reviews</h2>
+              <p className="text-xs text-slate-500">Verified customer feedback</p>
             </div>
           </div>
-        ))}
-        {user?.kind === 'customer' && (
-          <div className="mt-4 grid gap-2 sm:grid-cols-[120px_1fr]">
-            <select className="input" value={review.rating} onChange={(e) => setReview({ ...review, rating: Number(e.target.value) })}>
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>
-                  {n} star{n > 1 ? 's' : ''}
-                </option>
-              ))}
-            </select>
-            <input className="input" placeholder="Title" value={review.title} onChange={(e) => setReview({ ...review, title: e.target.value })} />
-            <textarea className="input sm:col-span-2" rows={3} placeholder="Share your experience" value={review.comment} onChange={(e) => setReview({ ...review, comment: e.target.value })} />
-            <button className="btn-dark sm:w-40" onClick={submitReview}>
-              Submit review
-            </button>
+          {p.ratingCount > 0 && (
+            <div className="flex items-center gap-2.5">
+              <span className="text-lg font-extrabold text-[#C6522C]">{p.ratingAvg.toFixed(1)}</span>
+              <div className="text-xs">
+                <Stars value={p.ratingAvg} />
+                <div className="text-slate-500">{p.ratingCount} review{p.ratingCount === 1 ? '' : 's'}</div>
+              </div>
+            </div>
+          )}
+        </button>
+
+        <div
+          className={`grid transition-all duration-300 ease-out ${
+            showReviews ? 'mt-5 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="space-y-6">
+          <div>
+            {data.reviews.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-xl border border-dashed border-[#E5D7CE] px-5 py-4">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5D7CE] text-lg text-[#C6522C]">
+                  ☆
+                </span>
+                <div>
+                  <div className="text-sm font-semibold text-slate-800">No reviews yet</div>
+                  <div className="text-xs text-slate-500">Be the first customer to review {p.name}.</div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {data.reviews.map((r) => (
+                  <div key={r._id} className="border-b border-[#E5D7CE] pb-4 text-sm last:border-b-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E5D7CE] text-xs font-bold text-[#C6522C]">
+                          {r.userName.slice(0, 2).toUpperCase()}
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2 font-semibold text-slate-900">
+                            <span>{r.userName}</span>
+                            {r.verifiedPurchase && (
+                              <span className="text-[11px] font-semibold text-emerald-700">
+                                · Verified purchase
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400">{date(r.createdAt)}</div>
+                        </div>
+                      </div>
+                      <Stars value={r.rating} />
+                    </div>
+                    {r.title && <div className="mt-2 font-bold text-slate-900">{r.title}</div>}
+                    <p className="mt-1 text-slate-600">{r.comment}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+
+          {user?.kind === 'customer' && (
+            <div className="space-y-4 border-t border-[#E5D7CE] pt-6">
+              <div>
+                <div className="text-base font-bold text-slate-900">Write a review</div>
+                <div className="text-xs text-slate-500">Share your experience with this product</div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Your rating</div>
+                <div className="flex gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setReview({ ...review, rating: n })}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-base transition ${
+                        n <= review.rating
+                          ? 'border-[#C6522C] bg-[#C6522C] text-white shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-300 hover:border-[#C6522C]/50 hover:text-[#C6522C]'
+                      }`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="label">Review title</label>
+                <input
+                  className="w-full border-0 border-b border-[#D8C7BC] bg-transparent px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
+                  placeholder="Summarize your experience"
+                  value={review.title}
+                  onChange={(e) => setReview({ ...review, title: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="label">Your review</label>
+                <textarea
+                  className="w-full border-0 border-b border-[#D8C7BC] bg-transparent px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
+                  rows={3}
+                  placeholder="What did you like or dislike?"
+                  value={review.comment}
+                  onChange={(e) => setReview({ ...review, comment: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <button type="button" className="btn-primary px-8 py-2.5 font-bold" onClick={submitReview}>
+                  Submit review
+                </button>
+              </div>
+            </div>
+          )}
+            </div>
+          </div>
+        </div>
       </section>
 
       {data.related.length > 0 && (
-        <section>
-          <h2 className="mb-3 mt-8 text-xl font-bold">You may also like</h2>
+        <section className="mt-8 border-t border-[#E5D7CE] pt-7">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Related items</h2>
+              <p className="text-xs text-slate-500">You may also like these styles</p>
+            </div>
+            {data.breadcrumbs[0] && (
+              <Link to={`/category/${data.breadcrumbs[0].slug}`} className="text-xs font-semibold text-[#C6522C] hover:underline">
+                View all →
+              </Link>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {data.related.map((r) => (
               <ProductCard key={r._id} p={r} />

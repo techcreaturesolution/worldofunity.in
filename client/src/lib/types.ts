@@ -144,6 +144,7 @@ export interface Location {
   email: string;
   address: { line1: string; line2: string; city: string; state: string; pincode: string };
   gstin: string;
+  image?: string;
   fulfilsOnline: boolean;
   shiprocketPickup: string;
   isActive: boolean;

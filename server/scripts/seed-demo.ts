@@ -81,7 +81,7 @@ const PRODUCTS: P[] = [
 /** Wipes the database and loads demo data. Development/test only. */
 export async function seedDemo() {
   if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed demo data in production');
-  await mongoose.connection.dropDatabase();
+  await Promise.all(Object.values(mongoose.models).map((m) => m.deleteMany({})));
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
   fs.mkdirSync(uploadRoot, { recursive: true });
   await ensureRoles();
@@ -134,8 +134,9 @@ export async function seedDemo() {
       description: `${p.short}.\n\nQuality checked by World of Unity. Easy returns within 7 days of delivery.`,
       category: catIds[p.cat],
       brand: p.brand ? brandIds[p.brand] : null,
-      images: [demoImage(p.name, i)],
+      images: [demoImage(p.name, i)], 
       tags: p.tags || [],
+      
       hsn: p.hsn,
       gstRate: p.gst ?? 18,
       optionNames: p.optionNames || [],

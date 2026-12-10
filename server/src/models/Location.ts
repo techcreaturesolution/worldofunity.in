@@ -16,6 +16,7 @@ const locationSchema = new mongoose.Schema(
       pincode: { type: String, default: '' },
     },
     gstin: { type: String, default: '' },
+    image: { type: String, default: '' },
     /** Exactly one location ships online orders. */
     fulfilsOnline: { type: Boolean, default: false },
     /** Pickup location nickname as registered in Shiprocket. */

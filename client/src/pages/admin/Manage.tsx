@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, Stars } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, Stars, staggerStyle } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { date, dateTime, INDIAN_STATES, inr, label, today } from '../../lib/format';
@@ -31,44 +31,79 @@ export function Customers() {
   return (
     <div>
       <PageTitle title="Customers" />
-      <input className="input mb-3 max-w-sm" placeholder="Name, email or mobile" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
+      <div className="card animate-fade-up mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5" style={{ animationDelay: '90ms' }}>
+        <div className="relative w-full max-w-sm">
+          <input className="input pl-9" placeholder="Name, email or mobile" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </div>
+        {data && (
+          <span className="rounded-full bg-[#FAF3EF] px-3 py-1 text-xs font-semibold text-[#C6522C] ring-1 ring-[#E5D7CE]">
+            {data.total} {data.total === 1 ? 'customer' : 'customers'}
+          </span>
+        )}
+      </div>
+
       {!data ? (
         <Loading />
       ) : (
-        <div className="card overflow-x-auto">
+        <div className="card animate-fade-up overflow-x-auto" style={{ animationDelay: '120ms' }}>
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
+                <th>Customer</th>
                 <th>Email</th>
                 <th>Mobile</th>
                 <th>Orders</th>
                 <th>Spent</th>
                 <th>Joined</th>
                 <th>Status</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
-              {data.items.map((c) => (
-                <tr key={c._id}>
-                  <td>
-                    <Link to={`/admin/customers/${c._id}`} className="link">
-                      {c.name}
-                    </Link>
-                  </td>
-                  <td>{c.email}</td>
-                  <td>{c.mobile}</td>
-                  <td>{c.orders}</td>
-                  <td>{inr(c.spent)}</td>
-                  <td>{date(c.createdAt)}</td>
-                  <td>
-                    <Badge status={c.status === 'active' ? 'paid' : 'cancelled'}>{label(c.status)}</Badge>
-                  </td>
-                </tr>
-              ))}
+              {data.items.map((c, i) => {
+                const initials = c.name
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
+                return (
+                  <tr key={c._id} className="animate-fade-up" style={staggerStyle(i)}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FAF3EF] text-xs font-bold text-[#C6522C] ring-1 ring-[#E5D7CE]">
+                          {initials}
+                        </span>
+                        <Link to={`/admin/customers/${c._id}`} className="font-semibold text-slate-900 hover:text-[#C6522C] hover:underline">
+                          {c.name}
+                        </Link>
+                      </div>
+                    </td>
+                    <td className="text-slate-600">{c.email}</td>
+                    <td className="text-slate-600">{c.mobile || '—'}</td>
+                    <td>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{c.orders}</span>
+                    </td>
+                    <td className="font-bold text-slate-900">{inr(c.spent)}</td>
+                    <td className="text-xs text-slate-500">{date(c.createdAt)}</td>
+                    <td>
+                      <Badge status={c.status === 'active' ? 'paid' : 'cancelled'}>{label(c.status)}</Badge>
+                    </td>
+                    <td className="text-right">
+                      <Link to={`/admin/customers/${c._id}`} className="btn-outline btn-sm">
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          {!data.items.length && <Empty>No customers.</Empty>}
+          {!data.items.length && <Empty>No customers found.</Empty>}
         </div>
       )}
       {data && <Pager page={page} pages={data.pages} onPage={setPage} />}
@@ -195,7 +230,7 @@ export function Coupons() {
           New coupon
         </button>
       </PageTitle>
-      <div className="card overflow-x-auto">
+      <div className="card animate-fade-up overflow-x-auto">
         <table className="table">
           <thead>
             <tr>
@@ -206,45 +241,71 @@ export function Coupons() {
               <th>Used</th>
               <th>Where</th>
               <th>Status</th>
-              <th></th>
+              <th className="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {list.map((c) => (
-              <tr key={c._id}>
-                <td className="font-mono font-semibold">{c.code}</td>
+            {list.map((c, i) => (
+              <tr key={c._id} className="animate-fade-up" style={staggerStyle(i)}>
                 <td>
-                  {c.type === 'percent' ? `${c.value}%${c.maxDiscount ? ` up to ${inr(c.maxDiscount)}` : ''}` : c.type === 'flat' ? inr(c.value) : 'Free shipping'}
-                  <div className="text-xs text-slate-500">{c.description}</div>
-                </td>
-                <td>{c.minOrder ? inr(c.minOrder) : '—'}</td>
-                <td className="text-xs">
-                  {c.startsAt ? date(c.startsAt) : 'now'} → {c.endsAt ? date(c.endsAt) : 'no end'}
+                  <span className="inline-block rounded-lg border border-dashed border-[#C6522C]/45 bg-[#FAF3EF] px-2.5 py-1 font-mono text-xs font-bold text-[#C6522C]">
+                    {c.code}
+                  </span>
                 </td>
                 <td>
+                  <div className="font-semibold text-slate-900">
+                    {c.type === 'percent' ? `${c.value}%${c.maxDiscount ? ` up to ${inr(c.maxDiscount)}` : ''}` : c.type === 'flat' ? inr(c.value) : 'Free shipping'}
+                  </div>
+                  {c.description && <div className="text-xs text-slate-500">{c.description}</div>}
+                </td>
+                <td className="font-medium text-slate-700">{c.minOrder ? inr(c.minOrder) : '—'}</td>
+                <td className="text-xs text-slate-500">
+                  {c.startsAt ? date(c.startsAt) : 'Now'} → {c.endsAt ? date(c.endsAt) : 'No end'}
+                </td>
+                <td className="text-xs font-semibold text-slate-700">
                   {c.usedCount}
                   {c.usageLimit ? ` / ${c.usageLimit}` : ''}
                 </td>
-                <td>{c.channels.join(', ')}</td>
+                <td>
+                  <div className="flex flex-wrap gap-1">
+                    {c.channels.map((ch) => (
+                      <span key={ch} className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        {ch === 'online' ? 'Website' : 'POS'}
+                      </span>
+                    ))}
+                  </div>
+                </td>
                 <td>
                   <Badge status={c.isActive ? 'paid' : 'cancelled'}>{c.isActive ? 'Active' : 'Off'}</Badge>
                 </td>
-                <td className="whitespace-nowrap">
-                  <button className="link mr-2" onClick={() => (setError(''), setEdit({ ...c, startsAt: c.startsAt?.slice(0, 10), endsAt: c.endsAt?.slice(0, 10) }))}>
-                    Edit
-                  </button>
-                  <button className="text-red-600" onClick={() => del(c)}>
-                    Delete
-                  </button>
+                <td className="whitespace-nowrap text-right">
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => (setError(''), setEdit({ ...c, startsAt: c.startsAt?.slice(0, 10), endsAt: c.endsAt?.slice(0, 10) }))}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                      onClick={() => del(c)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {!list.length && <Empty>No coupons created yet.</Empty>}
       </div>
-      <Modal title={edit?._id ? `Edit ${edit.code}` : 'New coupon'} open={Boolean(edit)} onClose={() => setEdit(null)}>
+
+      <Modal title={edit?._id ? `Edit ${edit.code}` : 'New coupon'} open={Boolean(edit)} onClose={() => setEdit(null)} wide>
         {edit && (
-          <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={save} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Code">
               <input className="input font-mono" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} required />
             </Field>
@@ -255,9 +316,10 @@ export function Coupons() {
                 <option value="free_shipping">Free shipping</option>
               </select>
             </Field>
-            <Field label="Description (shown to customers)" className="sm:col-span-2">
+            <Field label="Description (shown to customers)">
               <input className="input" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
             </Field>
+
             {edit.type !== 'free_shipping' && (
               <Field label={edit.type === 'percent' ? 'Percent' : 'Amount ₹'}>
                 <input className="input" type="number" min={0} {...n('value')} />
@@ -292,25 +354,35 @@ export function Coupons() {
                 ))}
               </select>
             </Field>
-            <div className="flex flex-wrap gap-4 text-sm sm:col-span-2">
+
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm sm:col-span-2 lg:col-span-3">
               {(['online', 'pos'] as const).map((ch) => (
-                <label key={ch} className="flex items-center gap-2">
-                  <input type="checkbox" checked={edit.channels.includes(ch)} onChange={(e) => setEdit({ ...edit, channels: e.target.checked ? [...edit.channels, ch] : edit.channels.filter((x) => x !== ch) })} /> {ch === 'online' ? 'Website' : 'Store POS'}
+                <label key={ch} className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+                  <input type="checkbox" checked={edit.channels.includes(ch)} onChange={(e) => setEdit({ ...edit, channels: e.target.checked ? [...edit.channels, ch] : edit.channels.filter((x) => x !== ch) })} />
+                  <span>{ch === 'online' ? 'Website' : 'Store POS'}</span>
                 </label>
               ))}
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={edit.firstOrderOnly} onChange={(e) => setEdit({ ...edit, firstOrderOnly: e.target.checked })} /> First order only
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+                <input type="checkbox" checked={edit.firstOrderOnly} onChange={(e) => setEdit({ ...edit, firstOrderOnly: e.target.checked })} />
+                <span>First order only</span>
               </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+                <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />
+                <span>Active</span>
               </label>
             </div>
+
             {error && (
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 lg:col-span-3">
                 <Alert>{error}</Alert>
               </div>
             )}
-            <button className="btn-primary sm:col-span-2">Save</button>
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-3">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary px-6">Save</button>
+            </div>
           </form>
         )}
       </Modal>
@@ -434,85 +506,154 @@ export function StaffUsers() {
           Add staff
         </button>
       </PageTitle>
-      <div className="card overflow-x-auto">
+      <div className="card animate-fade-up overflow-x-auto">
         <table className="table">
           <thead>
             <tr>
-              <th>Name</th>
+              <th>Staff member</th>
               <th>Email</th>
               <th>Role</th>
               <th>Stores</th>
               <th>Last login</th>
               <th>Status</th>
-              <th></th>
+              <th className="text-right">Action</th>
             </tr>
           </thead>
           <tbody>
-            {list.map((s) => (
-              <tr key={s._id}>
-                <td>
-                  {s.name} {s.isOwner && <span className="text-xs text-brand-700">(owner)</span>}
-                </td>
-                <td>{s.email}</td>
-                <td>{s.role?.name}</td>
-                <td className="text-xs">{s.locations?.length ? s.locations.map((l) => l.code).join(', ') : 'All'}</td>
-                <td className="text-xs">{dateTime(s.lastLoginAt)}</td>
-                <td>
-                  <Badge status={s.status === 'active' ? 'paid' : 'cancelled'}>{label(s.status)}</Badge>
-                </td>
-                <td>
-                  <button className="link" onClick={() => (setError(''), setEdit({ _id: s._id, name: s.name, email: s.email, mobile: s.mobile || '', role: s.role?._id || '', locations: s.locations.map((l) => l._id), status: s.status, password: '' }))}>
-                    Edit
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {list.map((s, i) => {
+              const initials = s.name
+                .split(' ')
+                .map((p) => p[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase();
+              return (
+                <tr key={s._id} className="animate-fade-up" style={staggerStyle(i)}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FAF3EF] text-xs font-bold text-[#C6522C] ring-1 ring-[#E5D7CE]">
+                        {initials}
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-2 font-semibold text-slate-900">
+                          <span>{s.name}</span>
+                          {s.isOwner && (
+                            <span className="rounded-full border border-[#E5D7CE] bg-[#FAF3EF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#C6522C]">
+                              Owner
+                            </span>
+                          )}
+                        </div>
+                        {s.mobile && <div className="text-xs text-slate-400">{s.mobile}</div>}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="text-slate-600">{s.email}</td>
+                  <td>
+                    <span className="rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+                      {s.role?.name || '—'}
+                    </span>
+                  </td>
+                  <td>
+                    {s.locations?.length ? (
+                      <div className="flex flex-wrap gap-1">
+                        {s.locations.map((l) => (
+                          <span key={l._id} className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                            {l.code}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs font-medium text-slate-500">All stores</span>
+                    )}
+                  </td>
+                  <td className="text-xs text-slate-500">{dateTime(s.lastLoginAt)}</td>
+                  <td>
+                    <Badge status={s.status === 'active' ? 'paid' : 'cancelled'}>{label(s.status)}</Badge>
+                  </td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => (setError(''), setEdit({ _id: s._id, name: s.name, email: s.email, mobile: s.mobile || '', role: s.role?._id || '', locations: s.locations.map((l) => l._id), status: s.status, password: '' }))}
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <Modal title={edit?._id ? 'Edit staff' : 'New staff user'} open={Boolean(edit)} onClose={() => setEdit(null)}>
+      <Modal title={edit?._id ? 'Edit staff user' : 'New staff user'} open={Boolean(edit)} onClose={() => setEdit(null)} wide>
         {edit && (
-          <form onSubmit={save} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={save} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Name">
                 <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
               </Field>
               <Field label="Mobile">
                 <input className="input" value={edit.mobile} onChange={(e) => setEdit({ ...edit, mobile: e.target.value })} />
               </Field>
+              <Field label="Email (login)">
+                <input className="input" type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} required />
+              </Field>
+              <Field label="Role">
+                <select className="input" value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>
+                  {roles.map((r) => (
+                    <option key={r._id} value={r._id}>
+                      {r.name} — {r.description}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={edit._id ? 'New password (leave blank to keep)' : 'Initial password'}>
+                <input className="input" type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
+              </Field>
+              <Field label="Status">
+                <select className="input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
+                  <option value="active">Active</option>
+                  <option value="disabled">Disabled</option>
+                </select>
+              </Field>
             </div>
-            <Field label="Email (login)">
-              <input className="input" type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} required />
-            </Field>
-            <Field label="Role">
-              <select className="input" value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>
-                {roles.map((r) => (
-                  <option key={r._id} value={r._id}>
-                    {r.name} — {r.description}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Stores / warehouses (none = all)">
-              <div className="flex flex-wrap gap-3 text-sm">
-                {locations.map((l: Location) => (
-                  <label key={l._id} className="flex items-center gap-1">
-                    <input type="checkbox" checked={edit.locations.includes(l._id)} onChange={(e) => setEdit({ ...edit, locations: e.target.checked ? [...edit.locations, l._id] : edit.locations.filter((x) => x !== l._id) })} /> {l.name}
-                  </label>
-                ))}
+
+            <Field label="Stores / warehouses (leave unselected for all)">
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {locations.map((l: Location) => {
+                  const checked = edit.locations.includes(l._id);
+                  return (
+                    <label
+                      key={l._id}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                        checked ? 'border-[#C6522C]/50 bg-[#FAF3EF] text-slate-900' : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setEdit({
+                            ...edit,
+                            locations: e.target.checked ? [...edit.locations, l._id] : edit.locations.filter((x) => x !== l._id),
+                          })
+                        }
+                      />
+                      <span>{l.name}</span>
+                      <span className="ml-auto rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">{l.code}</span>
+                    </label>
+                  );
+                })}
               </div>
             </Field>
-            <Field label={edit._id ? 'New password (leave blank to keep)' : 'Initial password'}>
-              <input className="input" type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
-            </Field>
-            <Field label="Status">
-              <select className="input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
-                <option value="active">Active</option>
-                <option value="disabled">Disabled</option>
-              </select>
-            </Field>
+
             {error && <Alert>{error}</Alert>}
-            <button className="btn-primary">Save</button>
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary px-6">Save</button>
+            </div>
           </form>
         )}
       </Modal>
@@ -557,29 +698,67 @@ export function Roles() {
           New role
         </button>
       </PageTitle>
-      <div className="grid gap-4 md:grid-cols-2">
-        {data.roles.map((r) => (
-          <div key={r._id} className="card p-4 text-sm">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold">
-                {r.name} {r.system && <span className="text-xs text-slate-400">built-in</span>}
-              </div>
-              <span className="text-xs text-slate-500">{r.users} user(s)</span>
-            </div>
-            <div className="text-slate-500">{r.description}</div>
-            <div className="mt-2 flex flex-wrap gap-1">
-              {r.permissions.map((p) => (
-                <span key={p} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                  {data.permissions.find((x) => x.key === p)?.label || p}
+
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {data.roles.map((r, i) => (
+          <div key={r._id} className="card animate-fade-up flex flex-col justify-between p-5" style={staggerStyle(i)}>
+            <div>
+              {/* Card Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-slate-900">{r.name}</h3>
+                      {r.system && (
+                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                          Built-in
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">{r.description || 'No description provided'}</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-[#E5D7CE] bg-[#FAF3EF] px-2.5 py-1 text-xs font-semibold text-[#C6522C]">
+                  {r.users} {r.users === 1 ? 'user' : 'users'}
                 </span>
-              ))}
+              </div>
+
+              {/* Permissions List */}
+              <div className="mt-3.5">
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Permissions ({r.permissions.length})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {r.permissions.map((p) => (
+                    <span key={p} className="rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+                      {data.permissions.find((x) => x.key === p)?.label || p}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="mt-3 flex gap-3">
-              <button className="link" onClick={() => (setError(''), setEdit({ _id: r._id, name: r.name, description: r.description, permissions: r.permissions }))}>
-                Edit
+
+            {/* Card Footer */}
+            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5">
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                onClick={() => (setError(''), setEdit({ _id: r._id, name: r.name, description: r.description, permissions: r.permissions }))}
+              >
+                Edit permissions
               </button>
               {!r.system && (
-                <button className="text-red-600" onClick={() => del(r)}>
+                <button
+                  type="button"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                  onClick={() => del(r)}
+                >
                   Delete
                 </button>
               )}
@@ -587,25 +766,71 @@ export function Roles() {
           </div>
         ))}
       </div>
-      <Modal title={edit?._id ? `Edit ${edit.name}` : 'New role'} open={Boolean(edit)} onClose={() => setEdit(null)}>
+
+      <Modal title={edit?._id ? `Edit ${edit.name}` : 'New role'} open={Boolean(edit)} onClose={() => setEdit(null)} wide>
         {edit && (
-          <form onSubmit={save} className="space-y-3">
-            <Field label="Name">
-              <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
-            </Field>
-            <Field label="Description">
-              <input className="input" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-            </Field>
-            <div className="space-y-1 text-sm">
-              {data.permissions.map((p) => (
-                <label key={p.key} className="flex items-center gap-2">
-                  <input type="checkbox" checked={edit.permissions.includes(p.key)} onChange={(e) => setEdit({ ...edit, permissions: e.target.checked ? [...edit.permissions, p.key] : edit.permissions.filter((x) => x !== p.key) })} />
-                  {p.label}
-                </label>
-              ))}
+          <form onSubmit={save} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Role name">
+                <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
+              </Field>
+              <Field label="Description">
+                <input className="input" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+              </Field>
             </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Permissions ({edit.permissions.length}/{data.permissions.length})
+                </span>
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-[#C6522C] hover:underline"
+                  onClick={() =>
+                    setEdit({
+                      ...edit,
+                      permissions: edit.permissions.length === data.permissions.length ? [] : data.permissions.map((p) => p.key),
+                    })
+                  }
+                >
+                  {edit.permissions.length === data.permissions.length ? 'Clear all' : 'Select all'}
+                </button>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {data.permissions.map((p) => {
+                  const checked = edit.permissions.includes(p.key);
+                  return (
+                    <label
+                      key={p.key}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition ${
+                        checked ? 'border-[#C6522C]/50 bg-[#FAF3EF] text-slate-900' : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setEdit({
+                            ...edit,
+                            permissions: e.target.checked ? [...edit.permissions, p.key] : edit.permissions.filter((x) => x !== p.key),
+                          })
+                        }
+                      />
+                      <span>{p.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             {error && <Alert>{error}</Alert>}
-            <button className="btn-primary">Save</button>
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary px-6">Save</button>
+            </div>
           </form>
         )}
       </Modal>
@@ -645,126 +870,242 @@ export function SettingsPage() {
     apply(r.data.urls[0]);
   };
   return (
-    <form onSubmit={save} className="max-w-4xl space-y-6">
+    <form onSubmit={save} className="space-y-6">
       <PageTitle title="Store settings">
-        <button className="btn-primary">Save settings</button>
+        <button className="btn-primary px-5">Save settings</button>
       </PageTitle>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+
+      {/* Integration Status */}
       {providers && (
-        <div className="card grid gap-2 p-4 text-sm sm:grid-cols-2">
-          <div>
-            Razorpay: <Badge status={providers.razorpay === 'live' ? 'paid' : 'pending'}>{providers.razorpay}</Badge> · webhook {providers.razorpayWebhook ? 'configured' : 'not configured'}
+        <div className="card animate-fade-up p-5" style={staggerStyle(0)}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Payment &amp; Shipping Integrations</h2>
+              <p className="text-xs text-slate-500">API keys are managed in server <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px]">.env</code> so credentials are never exposed in the browser.</p>
+            </div>
           </div>
-          <div>
-            Shiprocket: <Badge status={providers.shiprocket === 'live' ? 'paid' : 'pending'}>{providers.shiprocket}</Badge> · webhook {providers.shiprocketWebhook ? 'configured' : 'not configured'}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-800">Razorpay</div>
+                <div className="text-xs text-slate-500">Webhook {providers.razorpayWebhook ? 'configured' : 'not configured'}</div>
+              </div>
+              <Badge status={providers.razorpay === 'live' ? 'paid' : 'pending'}>{providers.razorpay}</Badge>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-800">Shiprocket</div>
+                <div className="text-xs text-slate-500">Webhook {providers.shiprocketWebhook ? 'configured' : 'not configured'}</div>
+              </div>
+              <Badge status={providers.shiprocket === 'live' ? 'paid' : 'pending'}>{providers.shiprocket}</Badge>
+            </div>
           </div>
-          <div className="text-xs text-slate-500 sm:col-span-2">API keys are set in the server environment (.env), not here, so they are never exposed in the browser.</div>
         </div>
       )}
-      <div className="card grid gap-3 p-4 sm:grid-cols-2">
-        <Field label="Store name">
-          <input className="input" {...t('storeName')} />
-        </Field>
-        <Field label="Tagline">
-          <input className="input" {...t('tagline')} />
-        </Field>
-        <Field label="Legal / business name">
-          <input className="input" {...t('legalName')} />
-        </Field>
-        <Field label="GSTIN">
-          <input className="input" {...t('gstin')} />
-        </Field>
-        <Field label="Support email">
-          <input className="input" {...t('email')} />
-        </Field>
-        <Field label="Support phone">
-          <input className="input" {...t('phone')} />
-        </Field>
-        <Field label="Registered address" className="sm:col-span-2">
-          <input className="input" {...t('address')} />
-        </Field>
-        <Field label="Home state (for CGST/SGST vs IGST)">
-          <select className="input" {...t('state')}>
-            {INDIAN_STATES.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Invoice / order prefix">
-          <input className="input" {...t('invoicePrefix')} />
-        </Field>
-        <Field label="Logo">
-          <div className="flex items-center gap-3">
-            {s.logo && <img src={s.logo} alt="" className="h-10" />}
-            <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], (url) => setS({ ...s, logo: url }))} />
+
+      {/* Main 2-Column Grid */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        {/* Left Column */}
+        <div className="space-y-6 xl:col-span-7">
+          {/* Store Profile & Tax */}
+          <div className="card animate-fade-up p-5" style={staggerStyle(1)}>
+            <div className="mb-4 border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-slate-900">Store Profile &amp; Tax Identity</h2>
+              <p className="text-xs text-slate-500">Business details shown on your storefront, invoices and customer support.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Store name">
+                <input className="input" {...t('storeName')} />
+              </Field>
+              <Field label="Tagline">
+                <input className="input" {...t('tagline')} />
+              </Field>
+              <Field label="Legal / business name">
+                <input className="input" {...t('legalName')} />
+              </Field>
+              <Field label="GSTIN">
+                <input className="input" {...t('gstin')} />
+              </Field>
+              <Field label="Support email">
+                <input className="input" {...t('email')} />
+              </Field>
+              <Field label="Support phone">
+                <input className="input" {...t('phone')} />
+              </Field>
+              <Field label="Registered address" className="sm:col-span-2">
+                <input className="input" {...t('address')} />
+              </Field>
+              <Field label="Home state (for CGST/SGST vs IGST)">
+                <select className="input" {...t('state')}>
+                  {INDIAN_STATES.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Invoice / order prefix">
+                <input className="input" {...t('invoicePrefix')} />
+              </Field>
+            </div>
           </div>
-        </Field>
-      </div>
-      <div className="card grid gap-3 p-4 sm:grid-cols-4">
-        <div className="text-sm font-semibold sm:col-span-4">Shipping &amp; payments</div>
-        <Field label="Shipping charge ₹">
-          <input className="input" type="number" {...nested('shipping', 'flatCharge', true)} />
-        </Field>
-        <Field label="Free shipping above ₹">
-          <input className="input" type="number" {...nested('shipping', 'freeAbove', true)} />
-        </Field>
-        <Field label="Return window (days)">
-          <input className="input" type="number" value={s.returnWindowDays} onChange={(e) => setS({ ...s, returnWindowDays: Number(e.target.value) })} />
-        </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={s.razorpayEnabled} onChange={(e) => setS({ ...s, razorpayEnabled: e.target.checked })} /> Razorpay online payment
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={s.cod.enabled} onChange={(e) => setS({ ...s, cod: { ...s.cod, enabled: e.target.checked } })} /> Cash on Delivery
-        </label>
-        <Field label="COD charge ₹">
-          <input className="input" type="number" {...nested('cod', 'charge', true)} />
-        </Field>
-        <Field label="COD min order ₹">
-          <input className="input" type="number" {...nested('cod', 'minOrder', true)} />
-        </Field>
-        <Field label="COD max order ₹">
-          <input className="input" type="number" {...nested('cod', 'maxOrder', true)} />
-        </Field>
-      </div>
-      <div className="card space-y-3 p-4">
-        <div className="flex items-center justify-between text-sm font-semibold">
-          Home page banners
-          <button type="button" className="btn-outline btn-sm" onClick={() => setS({ ...s, banners: [...s.banners, { image: '', title: '', subtitle: '', link: '/' }] })}>
-            Add banner
-          </button>
+
+          {/* Shipping & Payments */}
+          <div className="card animate-fade-up p-5" style={staggerStyle(2)}>
+            <div className="mb-4 border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-slate-900">Shipping &amp; Payments</h2>
+              <p className="text-xs text-slate-500">Configure delivery fees, return window, online payments and COD rules.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Shipping charge ₹">
+                <input className="input" type="number" {...nested('shipping', 'flatCharge', true)} />
+              </Field>
+              <Field label="Free shipping above ₹">
+                <input className="input" type="number" {...nested('shipping', 'freeAbove', true)} />
+              </Field>
+              <Field label="Return window (days)">
+                <input className="input" type="number" value={s.returnWindowDays} onChange={(e) => setS({ ...s, returnWindowDays: Number(e.target.value) })} />
+              </Field>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300">
+                <input type="checkbox" checked={s.razorpayEnabled} onChange={(e) => setS({ ...s, razorpayEnabled: e.target.checked })} />
+                <span>Razorpay online payment</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300">
+                <input type="checkbox" checked={s.cod.enabled} onChange={(e) => setS({ ...s, cod: { ...s.cod, enabled: e.target.checked } })} />
+                <span>Cash on Delivery (COD)</span>
+              </label>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <Field label="COD charge ₹">
+                <input className="input" type="number" {...nested('cod', 'charge', true)} />
+              </Field>
+              <Field label="COD min order ₹">
+                <input className="input" type="number" {...nested('cod', 'minOrder', true)} />
+              </Field>
+              <Field label="COD max order ₹">
+                <input className="input" type="number" {...nested('cod', 'maxOrder', true)} />
+              </Field>
+            </div>
+          </div>
         </div>
-        {s.banners.map((b: Json, i: number) => (
-          <div key={i} className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
-            {(['title', 'subtitle', 'link'] as const).map((k) => (
-              <input key={k} className="input" placeholder={k} value={b[k]} onChange={(e) => setS({ ...s, banners: s.banners.map((x: Json, j: number) => (j === i ? { ...x, [k]: e.target.value } : x)) })} />
-            ))}
-            <label className="btn-outline btn-sm cursor-pointer">
-              {b.image ? 'Change image' : 'Image'}
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], (url) => setS({ ...s, banners: s.banners.map((x: Json, j: number) => (j === i ? { ...x, image: url } : x)) }))} />
-            </label>
-            <button type="button" className="text-red-600" onClick={() => setS({ ...s, banners: s.banners.filter((_: Json, j: number) => j !== i) })}>
-              ✕
-            </button>
+
+        {/* Right Column */}
+        <div className="space-y-6 xl:col-span-5">
+          {/* Brand Logo */}
+          <div className="card animate-fade-up p-5" style={staggerStyle(1)}>
+            <div className="mb-4 border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-slate-900">Store Logo</h2>
+              <p className="text-xs text-slate-500">Displayed in your storefront header and invoices.</p>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+              <div className="flex items-center gap-3.5">
+                {s.logo ? (
+                  <img src={s.logo} alt="Store logo" className="h-14 w-14 rounded-xl border border-slate-200 bg-white object-contain p-1" />
+                ) : (
+                  <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-400">LOGO</div>
+                )}
+                <div className="text-xs text-slate-500">
+                  <div className="font-semibold text-slate-700">{s.logo ? 'Logo uploaded' : 'Upload store logo'}</div>
+                  <div>PNG, JPG or SVG recommended</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {s.logo && (
+                  <button type="button" className="btn-outline btn-sm text-red-600" onClick={() => setS({ ...s, logo: '' })}>
+                    Remove
+                  </button>
+                )}
+                <label className="btn-outline btn-sm cursor-pointer">
+                  {s.logo ? 'Change' : 'Choose logo'}
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], (url) => setS({ ...s, logo: url }))} />
+                </label>
+              </div>
+            </div>
           </div>
-        ))}
+
+          {/* Social Links */}
+          <div className="card animate-fade-up p-5" style={staggerStyle(2)}>
+            <div className="mb-4 border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-slate-900">Social &amp; Contact Links</h2>
+              <p className="text-xs text-slate-500">Connected in the storefront footer and support links.</p>
+            </div>
+            <div className="space-y-3.5">
+              <Field label="Instagram URL">
+                <input className="input" placeholder="https://instagram.com/..." {...nested('social', 'instagram')} />
+              </Field>
+              <Field label="Facebook URL">
+                <input className="input" placeholder="https://facebook.com/..." {...nested('social', 'facebook')} />
+              </Field>
+              <Field label="WhatsApp number">
+                <input className="input" placeholder="+91 ..." {...nested('social', 'whatsapp')} />
+              </Field>
+            </div>
+          </div>
+
+          {/* Home Page Banners */}
+          <div className="card animate-fade-up space-y-3 p-5" style={staggerStyle(3)}>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Home Page Banners</h2>
+                <p className="text-xs text-slate-500">Optional custom promotional banners.</p>
+              </div>
+              <button type="button" className="btn-outline btn-sm" onClick={() => setS({ ...s, banners: [...s.banners, { image: '', title: '', subtitle: '', link: '/' }] })}>
+                + Add banner
+              </button>
+            </div>
+            {s.banners.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center text-xs text-slate-400">
+                No custom banners added yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {s.banners.map((b: Json, i: number) => (
+                  <div key={i} className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        {b.image ? (
+                          <img src={b.image} alt="" className="h-9 w-14 rounded-lg border border-slate-200 object-cover" />
+                        ) : (
+                          <div className="flex h-9 w-14 items-center justify-center rounded-lg border border-slate-200 bg-white text-[10px] font-medium text-slate-400">No img</div>
+                        )}
+                        <label className="btn-outline btn-sm cursor-pointer">
+                          {b.image ? 'Change image' : 'Upload image'}
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], (url) => setS({ ...s, banners: s.banners.map((x: Json, j: number) => (j === i ? { ...x, image: url } : x)) }))} />
+                        </label>
+                      </div>
+                      <button type="button" className="rounded-lg px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50" onClick={() => setS({ ...s, banners: s.banners.filter((_: Json, j: number) => j !== i) })}>
+                        Remove
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {(['title', 'subtitle', 'link'] as const).map((k) => (
+                        <input key={k} className="input" placeholder={k} value={b[k]} onChange={(e) => setS({ ...s, banners: s.banners.map((x: Json, j: number) => (j === i ? { ...x, [k]: e.target.value } : x)) })} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-      <div className="card grid gap-3 p-4 sm:grid-cols-2">
-        <div className="text-sm font-semibold sm:col-span-2">Policies</div>
-        {(['shipping', 'returns', 'privacy', 'terms'] as const).map((k) => (
-          <Field key={k} label={label(k)}>
-            <textarea className="input" rows={4} {...nested('policies', k)} />
-          </Field>
-        ))}
-        <Field label="Instagram URL">
-          <input className="input" {...nested('social', 'instagram')} />
-        </Field>
-        <Field label="Facebook URL">
-          <input className="input" {...nested('social', 'facebook')} />
-        </Field>
-        <Field label="WhatsApp number">
-          <input className="input" {...nested('social', 'whatsapp')} />
-        </Field>
+
+      {/* Policies */}
+      <div className="card animate-fade-up p-5" style={staggerStyle(4)}>
+        <div className="mb-4 border-b border-slate-100 pb-3">
+          <h2 className="text-base font-bold text-slate-900">Store Policies</h2>
+          <p className="text-xs text-slate-500">Legal and policy pages displayed in your storefront footer.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(['shipping', 'returns', 'privacy', 'terms'] as const).map((k) => (
+            <Field key={k} label={label(k)}>
+              <textarea className="input" rows={4} {...nested('policies', k)} />
+            </Field>
+          ))}
+        </div>
       </div>
     </form>
   );

@@ -3,13 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Empty } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useCart } from '../../lib/cart';
-import { useShop } from '../../lib/settings';
 import { inr } from '../../lib/format';
 import type { Quote } from '../../lib/types';
 
 export default function Cart() {
   const { items, setQty, remove } = useCart();
-  const { settings } = useShop();
   const nav = useNavigate();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState('');
@@ -36,86 +34,112 @@ export default function Cart() {
 
   const short = quote?.lines.filter((l) => (l.available ?? 0) < l.qty) || [];
 
+  const totalQty = items.reduce((s, i) => s + i.qty, 0);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="mb-4 text-3xl font-extrabold tracking-tight text-night-900">Your cart</h1>
-      {quote && settings && (
-        <div className="mb-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
-          {quote.shippingCharge > 0 ? (
-            <div className="text-sm font-semibold text-night-900">Add {inr(Math.max(0, settings.shipping.freeAbove - (quote.subtotal - quote.discount)))} more for FREE delivery</div>
-          ) : (
-            <div className="text-sm font-semibold text-green-700">You get FREE delivery on this order</div>
-          )}
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="unity-gradient h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((quote.subtotal - quote.discount) / Math.max(1, settings.shipping.freeAbove)) * 100)}%` }} />
-          </div>
-          {quote.mrpTotal > quote.subtotal && <div className="mt-2 text-xs font-semibold text-green-700">You are saving {inr(quote.mrpTotal - quote.subtotal)} on MRP</div>}
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Your cart</h1>
+          <span className="rounded-full border border-[#E5D7CE] bg-white px-3 py-0.5 text-xs font-semibold text-[#C6522C]">
+            {totalQty} {totalQty === 1 ? 'item' : 'items'}
+          </span>
         </div>
-      )}
+        <Link to="/search" className="text-xs font-semibold text-[#C6522C] hover:underline">
+          ← Continue shopping
+        </Link>
+      </div>
+
       {error && <Alert>{error}</Alert>}
-      <div className="grid gap-6 md:grid-cols-[1fr_320px]">
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70">
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-[#E5D7CE] bg-white shadow-sm">
           {items.map((i) => {
             const line = quote?.lines.find((l) => l.sku === i.sku);
             return (
-              <div key={i.sku} className="flex gap-4 p-4">
-                <Link to={`/product/${i.slug}`} className="h-20 w-20 shrink-0 overflow-hidden rounded bg-slate-100">
-                  {i.image && <img src={i.image} alt="" className="h-full w-full object-cover" />}
+              <div key={i.sku} className="flex gap-4 p-5">
+                <Link to={`/product/${i.slug}`} className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  {i.image && <img src={i.image} alt={i.name} className="h-full w-full object-cover" />}
                 </Link>
-                <div className="flex-1">
-                  <Link to={`/product/${i.slug}`} className="font-medium hover:text-brand-700">
-                    {i.name}
-                  </Link>
-                  {i.variant && <div className="text-xs text-slate-500">{i.variant}</div>}
-                  <div className="mt-1 text-sm">
-                    <b>{inr(line?.price ?? i.price)}</b> {i.mrp > i.price && <span className="text-xs text-slate-400 line-through">{inr(i.mrp)}</span>}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <Link to={`/product/${i.slug}`} className="text-base font-bold text-slate-900 hover:text-[#C6522C]">
+                        {i.name}
+                      </Link>
+                      {i.variant && <div className="mt-0.5 text-xs text-slate-500">{i.variant}</div>}
+                    </div>
+                    <div className="text-base font-extrabold text-slate-900">{inr(line?.total ?? i.price * i.qty)}</div>
                   </div>
-                  {line && (line.available ?? 0) < i.qty && <div className="text-xs text-red-600">{line.available ? `Only ${line.available} available` : 'Out of stock'}</div>}
-                  <div className="mt-2 flex items-center gap-2">
-                    <button className="btn-outline btn-sm" onClick={() => setQty(i.sku, i.qty - 1)}>
-                      −
-                    </button>
-                    <span className="w-6 text-center text-sm">{i.qty}</span>
-                    <button className="btn-outline btn-sm" onClick={() => setQty(i.sku, i.qty + 1)}>
-                      +
-                    </button>
-                    <button className="ml-4 text-xs text-red-600 hover:underline" onClick={() => remove(i.sku)}>
+
+                  <div className="mt-1.5 flex items-baseline gap-2 text-sm">
+                    <span className="font-semibold text-slate-800">{inr(line?.price ?? i.price)}</span>
+                    {i.mrp > i.price && <span className="text-xs text-slate-400 line-through">{inr(i.mrp)}</span>}
+                  </div>
+                  {line && (line.available ?? 0) < i.qty && (
+                    <div className="mt-1 text-xs font-semibold text-red-600">{line.available ? `Only ${line.available} available` : 'Out of stock'}</div>
+                  )}
+
+                  <div className="mt-3 flex items-center gap-4">
+                    <div className="inline-flex items-center rounded-xl border border-[#E5D7CE] bg-[#FAF3EF]/60 p-0.5">
+                      <button
+                        type="button"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-700 transition hover:bg-white"
+                        onClick={() => setQty(i.sku, i.qty - 1)}
+                      >
+                        −
+                      </button>
+                      <span className="w-8 text-center text-sm font-semibold text-slate-900">{i.qty}</span>
+                      <button
+                        type="button"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-700 transition hover:bg-white"
+                        onClick={() => setQty(i.sku, i.qty + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => remove(i.sku)}>
                       Remove
                     </button>
                   </div>
                 </div>
-                <div className="text-right font-semibold">{inr(line?.total ?? i.price * i.qty)}</div>
               </div>
             );
           })}
         </div>
-        <div className="h-fit rounded-2xl bg-white p-5 text-sm ring-1 ring-slate-200/70 md:sticky md:top-36">
-          <div className="mb-3 text-base font-bold">Price details</div>
+
+        <div className="h-fit rounded-2xl border border-[#E5D7CE] bg-white p-5 text-sm shadow-sm md:sticky md:top-24">
+          <div className="mb-4 border-b border-slate-100 pb-3 text-base font-extrabold text-slate-900">Price details</div>
           {quote && (
-            <div className="space-y-2">
+            <div className="space-y-2.5 text-slate-600">
               <div className="flex justify-between">
                 <span>MRP total</span>
-                <span>{inr(quote.mrpTotal)}</span>
+                <span className="font-medium text-slate-900">{inr(quote.mrpTotal)}</span>
               </div>
               {quote.mrpTotal > quote.subtotal && (
-                <div className="flex justify-between text-green-700">
+                <div className="flex justify-between font-medium text-emerald-700">
                   <span>Discount on MRP</span>
                   <span>− {inr(quote.mrpTotal - quote.subtotal)}</span>
                 </div>
               )}
               <div className="flex justify-between">
                 <span>Shipping</span>
-                <span>{quote.shippingCharge ? inr(quote.shippingCharge) : 'FREE'}</span>
+                <span className="font-medium text-emerald-700">{quote.shippingCharge ? inr(quote.shippingCharge) : 'FREE'}</span>
               </div>
-              <div className="flex justify-between border-t pt-2 text-base font-bold">
+              <div className="mt-2 flex items-center justify-between rounded-xl bg-[#FAF3EF] px-3.5 py-3 text-base font-extrabold text-slate-900">
                 <span>Total</span>
-                <span>{inr(quote.total)}</span>
+                <span className="text-[#C6522C]">{inr(quote.total)}</span>
               </div>
-              <div className="text-xs text-slate-500">Apply coupons at checkout. GST included.</div>
+              <div className="pt-1 text-xs text-slate-500">Apply coupons at checkout. GST included.</div>
             </div>
           )}
-          <button className="btn mt-4 w-full rounded-2xl bg-night-900 py-3 text-white hover:bg-night-700" disabled={!quote || short.length > 0} onClick={() => nav('/checkout')}>
-            Checkout
+          <button
+            type="button"
+            className="btn-primary mt-4 w-full rounded-xl py-3.5 text-sm font-bold shadow-sm"
+            disabled={!quote || short.length > 0}
+            onClick={() => nav('/checkout')}
+          >
+            Proceed to checkout
           </button>
         </div>
       </div>

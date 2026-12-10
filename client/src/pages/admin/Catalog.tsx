@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, staggerStyle } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { inr } from '../../lib/format';
 import type { Brand, Category, Product, Variant } from '../../lib/types';
@@ -12,13 +12,24 @@ export function Products() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ items: Product[]; total: number; pages: number } | null>(null);
+  const [cats, setCats] = useState<Category[]>([]);
+  const [selectedCat, setSelectedCat] = useState('');
   const [importMsg, setImportMsg] = useState('');
-  const load = () => api.get(`/admin/catalog/products?q=${encodeURIComponent(q)}&page=${page}`).then((r) => setData(r.data));
+  const [selected, setSelected] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const loadCats = () => api.get('/admin/catalog/categories').then((r) => setCats(r.data.categories));
+  const load = () =>
+    api
+      .get(`/admin/catalog/products?q=${encodeURIComponent(q)}&page=${page}${selectedCat ? `&category=${encodeURIComponent(selectedCat)}` : ''}`)
+      .then((r) => setData(r.data));
+  useEffect(() => {
+    loadCats();
+  }, []);
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, page]);
+  }, [q, page, selectedCat]);
   const importCsv = async (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
@@ -26,9 +37,60 @@ export function Products() {
       const r = await api.post('/admin/catalog/products/import', fd);
       setImportMsg(`Imported: ${r.data.created} created, ${r.data.updated} updated.${r.data.errors.length ? ` Errors: ${r.data.errors.slice(0, 5).join(' | ')}` : ''}`);
       load();
+      loadCats();
     } catch (e) {
       setImportMsg(errorMessage(e));
     }
+  };
+  const del = async (id: string) => {
+    if (!confirm('Delete this product? Products with orders are deactivated instead.')) return;
+    try {
+      const r = await api.delete(`/admin/catalog/products/${id}`);
+      if (r.data.deactivated) alert(r.data.message);
+      setSelected((s) => s.filter((x) => x !== id));
+      load();
+      loadCats();
+    } catch (err) {
+      alert(errorMessage(err));
+    }
+  };
+  const allIds = data?.items.map((p) => p._id) || [];
+  const allSelected = allIds.length > 0 && allIds.every((id) => selected.includes(id));
+  const toggleAll = () => {
+    setSelected((s) => (allSelected ? s.filter((id) => !allIds.includes(id)) : Array.from(new Set([...s, ...allIds]))));
+  };
+  const toggleOne = (id: string) => {
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  };
+  const delSelected = async () => {
+    if (!selected.length) return;
+    if (!confirm(`Delete ${selected.length} selected product(s)? Products with orders are deactivated instead.`)) return;
+    setDeleting(true);
+    try {
+      const results = await Promise.allSettled(selected.map((id) => api.delete(`/admin/catalog/products/${id}`)));
+      const deactivated = results.filter((r) => r.status === 'fulfilled' && r.value.data.deactivated).length;
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      if (deactivated || failed) {
+        alert(`Done. ${deactivated ? `${deactivated} deactivated (had orders). ` : ''}${failed ? `${failed} failed.` : ''}`);
+      }
+      setSelected([]);
+      load();
+      loadCats();
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const mainCats = cats.filter((c) => !c.parent);
+  const catTotal = (rootId: string): number => {
+    const c = cats.find((x) => x._id === rootId);
+    const children = cats.filter((x) => x.parent === rootId);
+    return (c?.productCount || 0) + children.reduce((sum, ch) => sum + catTotal(ch._id), 0);
+  };
+  const allProductsCount = cats.reduce((sum, c) => sum + (c.productCount || 0), 0);
+  const pickCat = (id: string) => {
+    setSelectedCat(id);
+    setPage(1);
+    setSelected([]);
   };
   return (
     <div>
@@ -50,14 +112,74 @@ export function Products() {
         </div>
       )}
       <p className="mb-3 text-xs text-slate-500">CSV columns: sku, name, category_slug, brand, options (Size=M;Colour=Red), mrp, price, cost_price, gst_rate, hsn, barcode, weight_grams, active, stock (sets online warehouse stock).</p>
-      <input className="input mb-3 max-w-sm" placeholder="Search name, SKU or barcode" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
+      {mainCats.length > 0 && (
+        <div className="no-scrollbar mb-4 flex items-stretch gap-3 overflow-x-auto p-1">
+          <button
+            type="button"
+            onClick={() => pickCat('')}
+            className={`animate-fade-up flex w-28 shrink-0 flex-col items-center rounded-2xl p-2.5 text-center transition sm:w-32 ${
+              !selectedCat ? 'bg-[#C6522C] text-white shadow-sm' : 'bg-white text-slate-900 ring-1 ring-[#E5D7CE] hover:ring-[#C6522C]'
+            }`}
+            style={staggerStyle(0, 100)}
+          >
+            <div className={`flex aspect-square w-full items-center justify-center rounded-xl ${!selectedCat ? 'bg-white/15' : 'bg-[#FAF3EF]'}`}>
+              <svg viewBox="0 0 24 24" fill="currentColor" className={`h-7 w-7 ${!selectedCat ? 'text-white' : 'text-[#C6522C]'}`}>
+                <path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" />
+              </svg>
+            </div>
+            <div className="animate-fade-up mt-2 w-full" style={staggerStyle(0, 130)}>
+              <div className="truncate text-xs font-semibold sm:text-sm">All products</div>
+              <div className={`text-[11px] ${!selectedCat ? 'text-white/80' : 'text-slate-500'}`}>{allProductsCount} products</div>
+            </div>
+          </button>
+          {mainCats.map((c, idx) => {
+            const active = selectedCat === c._id;
+            return (
+              <button
+                key={c._id}
+                type="button"
+                onClick={() => pickCat(c._id)}
+                className={`animate-fade-up flex w-28 shrink-0 flex-col items-center rounded-2xl p-2.5 text-center transition sm:w-32 ${
+                  active ? 'bg-[#C6522C] text-white shadow-sm' : 'bg-white text-slate-900 ring-1 ring-[#E5D7CE] hover:ring-[#C6522C]'
+                }`}
+                style={staggerStyle(idx + 1, 100)}
+              >
+                <div className={`aspect-square w-full overflow-hidden rounded-xl ${active ? 'ring-1 ring-white/40' : 'bg-[#FAF3EF]'}`}>
+                  {c.image ? (
+                    <img src={c.image} alt={c.name} className="h-full w-full object-cover object-top" />
+                  ) : (
+                    <div className={`flex h-full w-full items-center justify-center text-sm font-bold ${active ? 'text-white' : 'text-[#C6522C]'}`}>
+                      {c.name.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <div className="animate-fade-up mt-2 w-full min-w-0" style={staggerStyle(idx + 1, 130)}>
+                  <div className="truncate text-xs font-semibold sm:text-sm">{c.name}</div>
+                  <div className={`text-[11px] ${active ? 'text-white/80' : 'text-slate-500'}`}>{catTotal(c._id)} products</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="animate-fade-up mb-3 flex flex-wrap items-center gap-3" style={{ animationDelay: '130ms' }}>
+        <input className="input max-w-sm" placeholder="Search name, SKU or barcode" value={q} onChange={(e) => (setQ(e.target.value), setPage(1), setSelected([]))} />
+        {selected.length > 0 && (
+          <button className="btn-outline text-red-600" disabled={deleting} onClick={delSelected}>
+            {deleting ? 'Deleting...' : `Delete selected (${selected.length})`}
+          </button>
+        )}
+      </div>
       {!data ? (
         <Loading />
       ) : (
-        <div className="card overflow-x-auto">
+        <div key={`${selectedCat}-${q}-${page}`} className="card animate-fade-up overflow-x-auto" style={{ animationDelay: '140ms' }}>
           <table className="table">
             <thead>
               <tr>
+                <th className="w-8">
+                  <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all products" />
+                </th>
                 <th></th>
                 <th>Product</th>
                 <th>Category</th>
@@ -65,14 +187,18 @@ export function Products() {
                 <th>Price</th>
                 <th>Stock (all)</th>
                 <th>Status</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {data.items.map((p) => (
-                <tr key={p._id}>
+              {data.items.map((p, i) => (
+                <tr key={p._id} className="animate-fade-up" style={staggerStyle(i, 160)}>
+                  <td className="w-8">
+                    <input type="checkbox" checked={selected.includes(p._id)} onChange={() => toggleOne(p._id)} aria-label={`Select ${p.name}`} />
+                  </td>
                   <td className="w-12">{p.images[0] && <img src={p.images[0]} alt="" className="h-10 w-10 rounded object-cover" />}</td>
                   <td>
-                    <Link to={`/admin/products/${p._id}`} className="link font-medium">
+                    <Link to={`/admin/products/${p._id}`} className="link animate-fade-up inline-block font-medium" style={staggerStyle(i, 190)}>
                       {p.name}
                     </Link>
                     {p.isFeatured && <span className="ml-2 text-xs text-amber-600">★ featured</span>}
@@ -83,6 +209,14 @@ export function Products() {
                   <td>{p.totalStock}</td>
                   <td>
                     <Badge status={p.isActive ? 'paid' : 'cancelled'}>{p.isActive ? (p.onlineVisible ? 'Active' : 'Store only') : 'Inactive'}</Badge>
+                  </td>
+                  <td className="whitespace-nowrap text-right">
+                    <Link to={`/admin/products/${p._id}`} className="link mr-3">
+                      Edit
+                    </Link>
+                    <button className="text-red-600 hover:underline" onClick={() => del(p._id)}>
+                      Delete
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -188,8 +322,8 @@ export function ProductForm() {
           <Alert kind="success">{saved}</Alert>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-6">
           <div className="card grid gap-3 p-4 sm:grid-cols-2">
             <Field label="Name" className="sm:col-span-2">
               <input className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} required />
@@ -349,26 +483,73 @@ export function ProductForm() {
 
         <div className="space-y-6">
           <div className="card p-4">
-            <h2 className="mb-2 font-semibold">Images</h2>
-            <div className="grid grid-cols-3 gap-2">
-              {form.images.map((src, i) => (
-                <div key={src} className="relative">
-                  <img src={src} alt="" className="aspect-square w-full rounded object-cover" />
-                  <button type="button" className="absolute right-1 top-1 rounded bg-white/90 px-1 text-xs text-red-600" onClick={() => set({ images: form.images.filter((_, k) => k !== i) })}>
-                    ✕
-                  </button>
-                  {i > 0 && (
-                    <button type="button" className="absolute bottom-1 left-1 rounded bg-white/90 px-1 text-xs" onClick={() => set({ images: [src, ...form.images.filter((_, k) => k !== i)] })}>
-                      Make main
-                    </button>
-                  )}
-                </div>
-              ))}
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-semibold text-slate-900">Product Images</h2>
+              <span className="text-xs font-medium text-slate-500">{form.images.length} uploaded</span>
             </div>
-            <label className="btn-outline mt-3 w-full cursor-pointer">
-              Upload images
-              <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && upload(e.target.files)} />
+
+            {form.images[0] && (
+              <div className="relative mb-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <img src={form.images[0]} alt="Main product" className="aspect-[4/3] w-full object-cover object-top" />
+                <span className="absolute left-2 top-2 rounded-md bg-[#C6522C] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
+                  Main
+                </span>
+                <button
+                  type="button"
+                  className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-xs font-bold text-red-600 shadow hover:bg-red-50"
+                  onClick={() => set({ images: form.images.slice(1) })}
+                  title="Remove main image"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {form.images.length > 1 && (
+              <div className="mb-3">
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">More images</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {form.images.slice(1).map((src, idx) => {
+                    const realIdx = idx + 1;
+                    return (
+                      <div key={`${src}-${realIdx}`} className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                        <img src={src} alt="" className="aspect-square w-full object-cover" />
+                        <button
+                          type="button"
+                          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[10px] font-bold text-red-600 shadow hover:bg-red-50"
+                          onClick={() => set({ images: form.images.filter((_, k) => k !== realIdx) })}
+                          title="Remove image"
+                        >
+                          ✕
+                        </button>
+                        <button
+                          type="button"
+                          className="absolute inset-x-1 bottom-1 rounded bg-slate-900/80 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100"
+                          onClick={() => set({ images: [src, ...form.images.filter((_, k) => k !== realIdx)] })}
+                        >
+                          Set main
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <label className="btn-outline w-full cursor-pointer border-dashed py-2.5 text-center">
+              {form.images.length > 0 ? '+ Add more images' : 'Upload product images'}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) upload(e.target.files);
+                  e.target.value = '';
+                }}
+              />
             </label>
+            <p className="mt-1.5 text-center text-[11px] text-slate-400">Select one or multiple images. Shown below main image on store.</p>
           </div>
           <div className="card space-y-2 p-4 text-sm">
             {(
@@ -430,6 +611,7 @@ const emptyCat = { _id: '', name: '', parent: '', description: '', image: '', so
 export function Categories() {
   const [cats, setCats] = useState<Category[] | null>(null);
   const [edit, setEdit] = useState<typeof emptyCat | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const load = () => api.get('/admin/catalog/categories').then((r) => setCats(r.data.categories));
   useEffect(() => {
@@ -459,10 +641,18 @@ export function Categories() {
     }
   };
   const upload = async (f: File) => {
-    const fd = new FormData();
-    fd.append('files', f);
-    const r = await api.post('/admin/catalog/uploads', fd);
-    setEdit((x) => x && { ...x, image: r.data.urls[0] });
+    setUploading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('files', f);
+      const r = await api.post('/admin/catalog/uploads', fd);
+      setEdit((x) => x && { ...x, image: r.data.urls[0] });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
   };
   if (!cats) return <Loading />;
   return (
@@ -472,7 +662,7 @@ export function Categories() {
           Add category
         </button>
       </PageTitle>
-      <div className="card overflow-x-auto">
+      <div className="card animate-fade-up overflow-x-auto" style={{ animationDelay: '120ms' }}>
         <table className="table">
           <thead>
             <tr>
@@ -485,17 +675,26 @@ export function Categories() {
             </tr>
           </thead>
           <tbody>
-            {sortTree(cats).map(([c, depth]) => (
-              <tr key={c._id}>
+            {sortTree(cats).map(([c, depth], i) => (
+              <tr key={c._id} className="animate-fade-up" style={staggerStyle(i, 140)}>
                 <td style={{ paddingLeft: 12 + depth * 20 }}>
-                  {depth > 0 && '└ '}
-                  {c.name}
+                  <div className="animate-fade-up flex items-center gap-2.5" style={staggerStyle(i, 170)}>
+                    {depth > 0 && <span className="text-slate-400">└</span>}
+                    {c.image ? (
+                      <img src={c.image} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                    ) : (
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-500">{c.name.slice(0, 2).toUpperCase()}</div>
+                    )}
+                    <span className="font-medium text-slate-900">{c.name}</span>
+                  </div>
                 </td>
                 <td className="text-slate-500">{c.slug}</td>
                 <td>{c.productCount}</td>
                 <td>{c.sortOrder}</td>
                 <td>
-                  <Badge status={c.isActive ? 'paid' : 'cancelled'}>{c.isActive ? 'Active' : 'Hidden'}</Badge>
+                  <span className="animate-fade-up inline-block" style={staggerStyle(i, 170)}>
+                    <Badge status={c.isActive ? 'paid' : 'cancelled'}>{c.isActive ? 'Active' : 'Hidden'}</Badge>
+                  </span>
                 </td>
                 <td className="whitespace-nowrap text-right">
                   <button className="link mr-3" onClick={() => (setError(''), setEdit({ _id: c._id, name: c.name, parent: c.parent || '', description: c.description || '', image: c.image || '', sortOrder: c.sortOrder, isActive: c.isActive, showInMenu: c.showInMenu !== false }))}>
@@ -512,43 +711,82 @@ export function Categories() {
       </div>
       <Modal title={edit?._id ? 'Edit category' : 'New category'} open={Boolean(edit)} onClose={() => setEdit(null)}>
         {edit && (
-          <form onSubmit={save} className="space-y-3">
-            <Field label="Name">
-              <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
+          <form onSubmit={save} className="space-y-4">
+            <Field label="Category name">
+              <input className="input" placeholder="e.g. Fashion, Electronics" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
             </Field>
-            <Field label="Parent">
-              <select className="input" value={edit.parent} onChange={(e) => setEdit({ ...edit, parent: e.target.value })}>
-                <option value="">— Top level —</option>
-                {sortTree(cats)
-                  .filter(([c]) => c._id !== edit._id)
-                  .map(([c, d]) => (
-                    <option key={c._id} value={c._id}>
-                      {'— '.repeat(d)}
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Parent category" className="sm:col-span-2">
+                <select className="input" value={edit.parent} onChange={(e) => setEdit({ ...edit, parent: e.target.value })}>
+                  <option value="">— Top level (Main) —</option>
+                  {sortTree(cats)
+                    .filter(([c]) => c._id !== edit._id)
+                    .map(([c, d]) => (
+                      <option key={c._id} value={c._id}>
+                        {'— '.repeat(d)}
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field label="Sort order">
+                <input className="input" type="number" value={edit.sortOrder} onChange={(e) => setEdit({ ...edit, sortOrder: Number(e.target.value) })} />
+              </Field>
+            </div>
             <Field label="Description">
-              <textarea className="input" rows={2} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+              <textarea className="input" rows={2} placeholder="Short description (optional)" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
             </Field>
-            <Field label="Image">
-              <div className="flex items-center gap-3">
-                {edit.image && <img src={edit.image} alt="" className="h-12 w-12 rounded object-cover" />}
-                <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+            <Field label="Category image">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                <div className="flex items-center gap-3">
+                  {edit.image ? (
+                    <img src={edit.image} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-cover" />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-400">IMG</div>
+                  )}
+                  <div className="text-xs text-slate-500">
+                    <div className="font-medium text-slate-700">{edit.image ? 'Image uploaded' : 'Upload a category thumbnail'}</div>
+                    <div>JPG, PNG, WebP or GIF</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {edit.image && (
+                    <button type="button" className="btn-outline btn-sm text-red-600" onClick={() => setEdit({ ...edit, image: '' })}>
+                      Remove
+                    </button>
+                  )}
+                  <label className="btn-outline btn-sm cursor-pointer">
+                    {uploading ? 'Uploading...' : edit.image ? 'Change' : 'Choose image'}
+                    <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+                  </label>
+                </div>
               </div>
             </Field>
-            <Field label="Sort order">
-              <input className="input" type="number" value={edit.sortOrder} onChange={(e) => setEdit({ ...edit, sortOrder: Number(e.target.value) })} />
-            </Field>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={edit.showInMenu} onChange={(e) => setEdit({ ...edit, showInMenu: e.target.checked })} /> Show in menu
-            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50">
+                <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />
+                <div>
+                  <div className="font-medium text-slate-800">Active</div>
+                  <div className="text-xs text-slate-500">Visible on store</div>
+                </div>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50">
+                <input type="checkbox" checked={edit.showInMenu} onChange={(e) => setEdit({ ...edit, showInMenu: e.target.checked })} />
+                <div>
+                  <div className="font-medium text-slate-800">Show in menu</div>
+                  <div className="text-xs text-slate-500">Display in nav bar</div>
+                </div>
+              </label>
+            </div>
             {error && <Alert>{error}</Alert>}
-            <button className="btn-primary">Save</button>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary" disabled={uploading}>
+                {edit._id ? 'Update category' : 'Save category'}
+              </button>
+            </div>
           </form>
         )}
       </Modal>
@@ -556,35 +794,50 @@ export function Categories() {
   );
 }
 
+const emptyBrand = { _id: '', name: '', logo: '', isActive: true };
+
 export function Brands() {
   const [list, setList] = useState<Brand[] | null>(null);
-  const [name, setName] = useState('');
+  const [edit, setEdit] = useState<typeof emptyBrand | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const load = () => api.get('/admin/catalog/brands').then((r) => setList(r.data.brands));
   useEffect(() => {
     load();
   }, []);
-  const add = async (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (!edit) return;
+    const { _id, ...body } = edit;
     try {
-      await api.post('/admin/catalog/brands', { name });
-      setName('');
+      if (_id) await api.put(`/admin/catalog/brands/${_id}`, body);
+      else await api.post('/admin/catalog/brands', body);
+      setEdit(null);
       load();
     } catch (err) {
       setError(errorMessage(err));
+    }
+  };
+  const uploadLogo = async (f: File) => {
+    setUploading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('files', f);
+      const r = await api.post('/admin/catalog/uploads', fd);
+      setEdit((x) => x && { ...x, logo: r.data.urls[0] });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
     }
   };
   const toggle = async (b: Brand) => {
     await api.put(`/admin/catalog/brands/${b._id}`, { name: b.name, logo: b.logo || '', isActive: !b.isActive });
     load();
   };
-  const rename = async (b: Brand) => {
-    const n = prompt('Brand name', b.name);
-    if (!n) return;
-    await api.put(`/admin/catalog/brands/${b._id}`, { name: n, logo: b.logo || '', isActive: b.isActive });
-    load();
-  };
   const del = async (b: Brand) => {
+    if (!confirm(`Delete brand "${b.name}"?`)) return;
     try {
       await api.delete(`/admin/catalog/brands/${b._id}`);
       load();
@@ -594,25 +847,42 @@ export function Brands() {
   };
   if (!list) return <Loading />;
   return (
-    <div className="max-w-2xl">
-      <PageTitle title="Brands" />
-      <form onSubmit={add} className="mb-4 flex gap-2">
-        <input className="input" placeholder="New brand name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <button className="btn-primary">Add</button>
-      </form>
-      {error && <Alert>{error}</Alert>}
-      <div className="card">
+    <div>
+      <PageTitle title="Brands">
+        <button className="btn-primary" onClick={() => (setError(''), setEdit({ ...emptyBrand }))}>
+          Add brand
+        </button>
+      </PageTitle>
+      <div className="card animate-fade-up overflow-x-auto" style={{ animationDelay: '120ms' }}>
         <table className="table">
+          <thead>
+            <tr>
+              <th>Brand</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
-            {list.map((b) => (
-              <tr key={b._id}>
-                <td>{b.name}</td>
+            {list.map((b, i) => (
+              <tr key={b._id} className="animate-fade-up" style={staggerStyle(i, 140)}>
                 <td>
-                  <Badge status={b.isActive ? 'paid' : 'cancelled'}>{b.isActive ? 'Active' : 'Hidden'}</Badge>
+                  <div className="animate-fade-up flex items-center gap-3" style={staggerStyle(i, 170)}>
+                    {b.logo ? (
+                      <img src={b.logo} alt={b.name} className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5" />
+                    ) : (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-500">{b.name.slice(0, 2).toUpperCase()}</div>
+                    )}
+                    <span className="font-medium text-slate-900">{b.name}</span>
+                  </div>
                 </td>
-                <td className="text-right">
-                  <button className="link mr-3" onClick={() => rename(b)}>
-                    Rename
+                <td>
+                  <span className="animate-fade-up inline-block" style={staggerStyle(i, 170)}>
+                    <Badge status={b.isActive ? 'paid' : 'cancelled'}>{b.isActive ? 'Active' : 'Hidden'}</Badge>
+                  </span>
+                </td>
+                <td className="whitespace-nowrap text-right">
+                  <button className="link mr-3" onClick={() => (setError(''), setEdit({ _id: b._id, name: b.name, logo: b.logo || '', isActive: b.isActive }))}>
+                    Edit
                   </button>
                   <button className="link mr-3" onClick={() => toggle(b)}>
                     {b.isActive ? 'Hide' : 'Show'}
@@ -626,6 +896,57 @@ export function Brands() {
           </tbody>
         </table>
       </div>
+      <Modal title={edit?._id ? 'Edit brand' : 'New brand'} open={Boolean(edit)} onClose={() => setEdit(null)}>
+        {edit && (
+          <form onSubmit={save} className="space-y-4">
+            <Field label="Brand name">
+              <input className="input" placeholder="e.g. Nike, PureLeaf" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
+            </Field>
+            <Field label="Brand logo">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                <div className="flex items-center gap-3">
+                  {edit.logo ? (
+                    <img src={edit.logo} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1" />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-400">LOGO</div>
+                  )}
+                  <div className="text-xs text-slate-500">
+                    <div className="font-medium text-slate-700">{edit.logo ? 'Logo uploaded' : 'Upload brand logo'}</div>
+                    <div>JPG, PNG, WebP or GIF</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {edit.logo && (
+                    <button type="button" className="btn-outline btn-sm text-red-600" onClick={() => setEdit({ ...edit, logo: '' })}>
+                      Remove
+                    </button>
+                  )}
+                  <label className="btn-outline btn-sm cursor-pointer">
+                    {uploading ? 'Uploading...' : edit.logo ? 'Change' : 'Choose logo'}
+                    <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => e.target.files?.[0] && uploadLogo(e.target.files[0])} />
+                  </label>
+                </div>
+              </div>
+            </Field>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50">
+              <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />
+              <div>
+                <div className="font-medium text-slate-800">Active</div>
+                <div className="text-xs text-slate-500">Visible on store</div>
+              </div>
+            </label>
+            {error && <Alert>{error}</Alert>}
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary" disabled={uploading}>
+                {edit._id ? 'Update brand' : 'Save brand'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

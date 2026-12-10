@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, staggerStyle } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { dateTime, inr, label } from '../../lib/format';
@@ -26,6 +26,9 @@ export function OrderList({ shipments = false }: { shipments?: boolean }) {
     if (k !== 'page') n.delete('page');
     setParams(n);
   };
+  const activeStatus = params.get('status') || '';
+  const hasFilters = Boolean(params.get('q') || params.get('status') || params.get('paymentMethod') || params.get('from') || params.get('to'));
+
   return (
     <div>
       <PageTitle title={shipments ? 'Shipments to create' : 'Online orders'}>
@@ -35,30 +38,86 @@ export function OrderList({ shipments = false }: { shipments?: boolean }) {
           </button>
         )}
       </PageTitle>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <input className="input max-w-xs" placeholder="Order no, name, mobile, AWB" defaultValue={params.get('q') || ''} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value)} />
-        {!shipments && (
-          <select className="input w-auto" value={params.get('status') || ''} onChange={(e) => set('status', e.target.value)}>
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {label(s)}
-              </option>
-            ))}
+
+      {!shipments && (
+        <div className="animate-fade-up mb-3 flex flex-wrap items-center gap-1.5" style={{ animationDelay: '90ms' }}>
+          {[
+            { key: '', label: 'All orders' },
+            { key: 'placed', label: 'Placed' },
+            { key: 'confirmed', label: 'Confirmed' },
+            { key: 'packed', label: 'Packed' },
+            { key: 'shipped', label: 'Shipped' },
+            { key: 'delivered', label: 'Delivered' },
+            { key: 'return_requested', label: 'Returns' },
+            { key: 'cancelled', label: 'Cancelled' },
+          ].map((tab) => {
+            const active = activeStatus === tab.key;
+            return (
+              <button
+                key={tab.key || 'all'}
+                type="button"
+                onClick={() => set('status', tab.key)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-[#C6522C] text-white shadow-sm'
+                    : 'border border-slate-200/80 bg-white text-slate-600 hover:border-[#C6522C]/40 hover:text-[#C6522C]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="card animate-fade-up mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5" style={{ animationDelay: '110ms' }}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-64">
+            <input
+              className="input pl-9"
+              placeholder="Order no, name, mobile, AWB"
+              defaultValue={params.get('q') || ''}
+              onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value)}
+            />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </div>
+          {!shipments && (
+            <select className="input w-auto" value={activeStatus} onChange={(e) => set('status', e.target.value)}>
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {label(s)}
+                </option>
+              ))}
+            </select>
+          )}
+          <select className="input w-auto" value={params.get('paymentMethod') || ''} onChange={(e) => set('paymentMethod', e.target.value)}>
+            <option value="">All payments</option>
+            <option value="razorpay">Razorpay</option>
+            <option value="cod">COD</option>
           </select>
+          <input type="date" className="input w-auto" value={params.get('from') || ''} onChange={(e) => set('from', e.target.value)} />
+          <input type="date" className="input w-auto" value={params.get('to') || ''} onChange={(e) => set('to', e.target.value)} />
+          {hasFilters && (
+            <button type="button" className="btn-outline btn-sm text-slate-600" onClick={() => setParams(new URLSearchParams())}>
+              Clear
+            </button>
+          )}
+        </div>
+        {data && (
+          <span className="rounded-full bg-[#FAF3EF] px-3 py-1 text-xs font-semibold text-[#C6522C] ring-1 ring-[#E5D7CE]">
+            {data.total} {data.total === 1 ? 'order' : 'orders'}
+          </span>
         )}
-        <select className="input w-auto" value={params.get('paymentMethod') || ''} onChange={(e) => set('paymentMethod', e.target.value)}>
-          <option value="">All payments</option>
-          <option value="razorpay">Razorpay</option>
-          <option value="cod">COD</option>
-        </select>
-        <input type="date" className="input w-auto" value={params.get('from') || ''} onChange={(e) => set('from', e.target.value)} />
-        <input type="date" className="input w-auto" value={params.get('to') || ''} onChange={(e) => set('to', e.target.value)} />
       </div>
+
       {!data ? (
         <Loading />
       ) : (
-        <div className="card overflow-x-auto">
+        <div key={key} className="card animate-fade-up overflow-x-auto" style={{ animationDelay: '130ms' }}>
           <table className="table">
             <thead>
               <tr>
@@ -70,37 +129,54 @@ export function OrderList({ shipments = false }: { shipments?: boolean }) {
                 <th>Payment</th>
                 <th>Status</th>
                 <th>Courier</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
-              {data.items.map((o) => (
-                <tr key={o._id}>
+              {data.items.map((o, i) => (
+                <tr key={o._id} className="animate-fade-up" style={staggerStyle(i, 150)}>
                   <td>
-                    <Link className="link font-medium" to={`/admin/orders/${o._id}`}>
+                    <Link className="font-semibold text-[#C6522C] hover:underline" to={`/admin/orders/${o._id}`}>
                       {o.number}
                     </Link>
+                    <div className="text-[11px] text-slate-400">
+                      {o.items?.reduce((s, item) => s + item.qty, 0) || 0} item(s)
+                    </div>
                   </td>
-                  <td className="whitespace-nowrap">{dateTime(o.createdAt)}</td>
+                  <td className="whitespace-nowrap text-xs text-slate-500">{dateTime(o.createdAt)}</td>
                   <td>
-                    {o.customer?.name}
-                    <div className="text-xs text-slate-500">{o.customer?.mobile}</div>
+                    <div className="font-semibold text-slate-900">{o.customer?.name}</div>
+                    <div className="text-xs text-slate-400">{o.customer?.mobile}</div>
                   </td>
-                  <td>
+                  <td className="text-slate-600">
                     {o.shippingAddress?.city}, {o.shippingAddress?.pincode}
                   </td>
-                  <td>{inr(o.total)}</td>
+                  <td className="font-bold text-slate-900">{inr(o.total)}</td>
                   <td>
                     <Badge status={o.paymentStatus}>{o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'} · {label(o.paymentStatus)}</Badge>
                   </td>
                   <td>
                     <Badge status={o.status} />
                   </td>
-                  <td className="text-xs">{o.shipment?.awb ? `${o.shipment.courier} ${o.shipment.awb}` : '—'}</td>
+                  <td className="text-xs text-slate-500">
+                    {o.shipment?.awb ? (
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                        {o.shipment.courier} · {o.shipment.awb}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="text-right">
+                    <Link className="btn-outline btn-sm" to={`/admin/orders/${o._id}`}>
+                      View
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {!data.items.length && <Empty>No orders.</Empty>}
+          {!data.items.length && <Empty>No orders found.</Empty>}
         </div>
       )}
       {data && <Pager page={Number(params.get('page') || 1)} pages={data.pages} onPage={(p) => set('page', String(p))} />}

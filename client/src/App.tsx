@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import ShopLayout from './components/ShopLayout';
 import { AccountLayout, Addresses, MyOrder, MyOrders, Profile, Wishlist } from './pages/account/Account';
 import { Brands, Categories, ProductForm, Products } from './pages/admin/Catalog';
@@ -19,7 +21,9 @@ import Stores from './pages/shop/Stores';
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <ToastContainer position="top-right" autoClose={3000} newestOnTop closeOnClick pauseOnHover theme="light" />
+      <Routes>
       <Route element={<ShopLayout />}>
         <Route index element={<Home />} />
         <Route path="category/:slug" element={<Listing />} />
@@ -70,5 +74,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

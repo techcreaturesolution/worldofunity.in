@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, staggerStyle } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { dateTime, INDIAN_STATES, inr, label } from '../../lib/format';
@@ -71,7 +71,7 @@ export function Stock() {
           Export CSV
         </button>
       </PageTitle>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="animate-fade-up mb-3 flex flex-wrap items-center gap-2" style={{ animationDelay: '110ms' }}>
         <LocationPicker value={loc} onChange={(v) => (setLoc(v), setPage(1))} locations={locations} />
         <input className="input max-w-xs" placeholder="Search name, SKU, barcode" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
         <label className="flex items-center gap-2 text-sm">
@@ -82,7 +82,7 @@ export function Stock() {
       {!data ? (
         <Loading />
       ) : (
-        <div className="card overflow-x-auto">
+        <div key={`${loc}-${q}-${low}-${page}`} className="card animate-fade-up overflow-x-auto" style={{ animationDelay: '130ms' }}>
           <table className="table">
             <thead>
               <tr>
@@ -96,17 +96,17 @@ export function Stock() {
               </tr>
             </thead>
             <tbody>
-              {data.items.map((r) => (
-                <tr key={r.sku}>
+              {data.items.map((r, i) => (
+                <tr key={r.sku} className="animate-fade-up" style={staggerStyle(i, 150)}>
                   <td>
-                    {r.name}
+                    <div className="animate-fade-up font-medium text-slate-900" style={staggerStyle(i, 180)}>{r.name}</div>
                     <div className="text-xs text-slate-500">{Object.entries(r.options || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</div>
                   </td>
                   <td>{r.sku}</td>
                   <td className="text-xs">{r.barcode}</td>
                   <td>{inr(r.price)}</td>
                   <td>
-                    <span className={r.qty <= r.lowStockAt ? 'font-bold text-amber-600' : ''}>{r.qty}</span>
+                    <span className={`animate-fade-up inline-block ${r.qty <= r.lowStockAt ? 'font-bold text-amber-600' : ''}`} style={staggerStyle(i, 180)}>{r.qty}</span>
                   </td>
                   <td>{r.lowStockAt}</td>
                   <td>
@@ -393,17 +393,32 @@ export function Movements() {
   );
 }
 
-const emptyLoc: Omit<Location, '_id'> & { _id?: string } = { name: '', code: '', type: 'store', phone: '', email: '', address: { line1: '', line2: '', city: '', state: 'Gujarat', pincode: '' }, gstin: '', fulfilsOnline: false, shiprocketPickup: '', isActive: true };
+const emptyLoc: Omit<Location, '_id'> & { _id?: string } = { name: '', code: '', type: 'store', phone: '', email: '', address: { line1: '', line2: '', city: '', state: 'Gujarat', pincode: '' }, gstin: '', image: '', fulfilsOnline: false, shiprocketPickup: '', isActive: true };
 
 export function Locations() {
   const { can } = useAuth();
   const [list, setList] = useState<Location[] | null>(null);
   const [edit, setEdit] = useState<typeof emptyLoc | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const load = () => api.get('/admin/inventory/locations').then((r) => setList(r.data.locations));
   useEffect(() => {
     load();
   }, []);
+  const uploadPhoto = async (f: File) => {
+    setUploading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('files', f);
+      const r = await api.post('/admin/catalog/uploads', fd);
+      setEdit((x) => x && { ...x, image: r.data.urls[0] });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!edit) return;
@@ -429,30 +444,111 @@ export function Locations() {
           </button>
         )}
       </PageTitle>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {list.map((l) => (
-          <div key={l._id} className="card p-4 text-sm">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold">
-                {l.name} <span className="text-slate-500">({l.code})</span>
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {list.map((l, i) => {
+          const isWarehouse = l.type === 'warehouse';
+          const hasPhoto = Boolean(l.image);
+          const darkCard = isWarehouse || hasPhoto;
+          return (
+            <div
+              key={l._id}
+              className={`animate-fade-up group relative flex flex-col justify-between overflow-hidden rounded-3xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+                isWarehouse ? 'border-slate-800 bg-slate-900 text-white' : hasPhoto ? 'border-slate-800 bg-slate-900 text-white' : 'border-[#E5D7CE] bg-white text-slate-900'
+              }`}
+              style={staggerStyle(i, 140)}
+            >
+              {hasPhoto ? (
+                <>
+                  <img src={l.image} alt={l.name} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/60 to-black/45" />
+                </>
+              ) : (
+                <div className={`pointer-events-none absolute -bottom-5 -right-5 ${isWarehouse ? 'text-white/5' : 'text-[#C6522C]/5'}`}>
+                  {isWarehouse ? (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-32 w-32">
+                      <path d="M12 2 2 7v2h20V7L12 2Zm-8 9v10h4v-7h8v7h4V11H4Zm6 10h4v-5h-4v5Z" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-32 w-32">
+                      <path d="M4 4h16l1 5a3 3 0 0 1-5 2.2A3 3 0 0 1 12 12a3 3 0 0 1-4-.8A3 3 0 0 1 3 9l1-5Zm1 9.5V20h14v-6.5a5 5 0 0 1-3-.5 5 5 0 0 1-4 1 5 5 0 0 1-4-1 5 5 0 0 1-3 .5Z" />
+                    </svg>
+                  )}
+                </div>
+              )}
+
+              <div className="relative p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl shadow-sm ${
+                        darkCard ? 'bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-sm' : 'bg-[#C6522C] text-white'
+                      }`}
+                    >
+                      {isWarehouse ? (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">
+                          <path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z" />
+                          <path d="M6 18h12" />
+                          <path d="M6 14h12" />
+                          <rect width="12" height="12" x="6" y="10" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">
+                          <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+                          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                          <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+                          <path d="M2 7h20" />
+                          <path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" />
+                        </svg>
+                      )}
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className={`text-base font-extrabold leading-tight ${darkCard ? 'text-white' : 'text-slate-900'}`}>{l.name}</h3>
+                        <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${darkCard ? 'bg-white/20 text-white backdrop-blur-sm' : 'bg-[#FAF3EF] text-[#C6522C]'}`}>
+                          {l.code}
+                        </span>
+                      </div>
+                      <div className={`mt-1 text-xs font-medium ${darkCard ? 'text-white/80' : 'text-slate-500'}`}>
+                        {isWarehouse ? 'Fulfilment Warehouse' : 'Retail Store'}
+                      </div>
+                    </div>
+                  </div>
+                  <Badge status={l.isActive ? 'paid' : 'cancelled'}>{l.isActive ? 'Active' : 'Inactive'}</Badge>
+                </div>
+
+                <div className={`mt-4 space-y-1.5 border-t pt-3.5 text-xs leading-relaxed ${darkCard ? 'border-white/15 text-white/85' : 'border-slate-100 text-slate-600'}`}>
+                  <div>
+                    {l.address?.line1}, {l.address?.city} – <span className={`font-semibold ${darkCard ? 'text-white' : 'text-slate-800'}`}>{l.address?.pincode}</span>
+                  </div>
+                  {l.phone && <div className="font-medium">Phone: {l.phone}</div>}
+                  {l.fulfilsOnline && (
+                    <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${darkCard ? 'bg-emerald-500/25 text-emerald-200 backdrop-blur-sm' : 'bg-[#FAF3EF] text-[#C6522C]'}`}>
+                      ● Ships online orders · Pickup “{l.shiprocketPickup || 'not set'}”
+                    </div>
+                  )}
+                </div>
               </div>
-              <Badge status={l.isActive ? 'paid' : 'cancelled'}>{label(l.type)}</Badge>
+
+              {can('settings.manage') && (
+                <div className={`relative flex items-center justify-end border-t px-5 py-3 ${darkCard ? 'border-white/15 bg-black/25 backdrop-blur-sm' : 'border-slate-100 bg-[#FAF3EF]/60'}`}>
+                  <button
+                    type="button"
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                      darkCard ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-white text-[#C6522C] ring-1 ring-[#E5D7CE] hover:border-[#C6522C] hover:bg-[#C6522C] hover:text-white'
+                    }`}
+                    onClick={() => (setError(''), setEdit({ ...l, image: l.image || '' }))}
+                  >
+                    Edit location
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="mt-1 text-slate-600">
-              {l.address?.line1}, {l.address?.city} {l.address?.pincode}
-            </div>
-            {l.fulfilsOnline && <div className="mt-1 text-xs font-semibold text-brand-700">Ships online orders · Shiprocket pickup “{l.shiprocketPickup || 'not set'}”</div>}
-            {can('settings.manage') && (
-              <button className="link mt-2 text-xs" onClick={() => (setError(''), setEdit({ ...l }))}>
-                Edit
-              </button>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
-      <Modal title={edit?._id ? 'Edit location' : 'New location'} open={Boolean(edit)} onClose={() => setEdit(null)}>
+      <Modal title={edit?._id ? 'Edit location' : 'New location'} open={Boolean(edit)} onClose={() => setEdit(null)} wide>
         {edit && (
-          <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={save} className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Name">
               <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required />
             </Field>
@@ -468,6 +564,7 @@ export function Locations() {
             <Field label="Phone">
               <input className="input" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} />
             </Field>
+
             <Field label="Address" className="sm:col-span-2">
               <input className="input" {...a('line1')} />
             </Field>
@@ -477,6 +574,7 @@ export function Locations() {
             <Field label="Pincode">
               <input className="input" {...a('pincode')} />
             </Field>
+
             <Field label="State">
               <select className="input" {...a('state')}>
                 {INDIAN_STATES.map((s) => (
@@ -487,21 +585,60 @@ export function Locations() {
             <Field label="GSTIN (if different)">
               <input className="input" value={edit.gstin} onChange={(e) => setEdit({ ...edit, gstin: e.target.value })} />
             </Field>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <input type="checkbox" checked={edit.fulfilsOnline} onChange={(e) => setEdit({ ...edit, fulfilsOnline: e.target.checked })} /> Ships online orders (website stock comes from here)
-            </label>
-            <Field label="Shiprocket pickup location name" hint="Exactly as added in Shiprocket > Settings > Pickup addresses" className="sm:col-span-2">
+            <Field label="Shiprocket pickup location name" hint="Same as Shiprocket > Pickup addresses" className="sm:col-span-2">
               <input className="input" value={edit.shiprocketPickup} onChange={(e) => setEdit({ ...edit, shiprocketPickup: e.target.value })} />
             </Field>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> Active
-            </label>
+
+            <Field label="Store / location photo (optional)" className="sm:col-span-2">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2">
+                <div className="flex items-center gap-3">
+                  {edit.image ? (
+                    <img src={edit.image} alt="" className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-cover" />
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-400">IMG</div>
+                  )}
+                  <div className="text-xs text-slate-500">
+                    <div className="font-medium text-slate-700">{edit.image ? 'Photo uploaded' : 'Upload store photo'}</div>
+                    <div>Shown as card background</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {edit.image && (
+                    <button type="button" className="btn-outline btn-sm text-red-600" onClick={() => setEdit({ ...edit, image: '' })}>
+                      Remove
+                    </button>
+                  )}
+                  <label className="btn-outline btn-sm cursor-pointer">
+                    {uploading ? 'Uploading...' : edit.image ? 'Change' : 'Choose'}
+                    <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
+                  </label>
+                </div>
+              </div>
+            </Field>
+
+            <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5 sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={edit.fulfilsOnline} onChange={(e) => setEdit({ ...edit, fulfilsOnline: e.target.checked })} />
+                <span>Ships online orders (website stock comes from here)</span>
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />
+                <span>Active</span>
+              </label>
+            </div>
+
             {error && (
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 lg:col-span-4">
                 <Alert>{error}</Alert>
               </div>
             )}
-            <button className="btn-primary sm:col-span-2">Save</button>
+
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-4">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary px-6">Save</button>
+            </div>
           </form>
         )}
       </Modal>

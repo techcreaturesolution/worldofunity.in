@@ -13,7 +13,7 @@ import { Review } from '../models/Review.js';
 import { getSettings } from '../models/Settings.js';
 import { buildQuote } from '../services/pricing.js';
 import { serviceability } from '../services/shiprocket.js';
-import { onlineLocation } from '../services/stock.js';
+import { onlineLocation, optionalOnlineLocation } from '../services/stock.js';
 import { HttpError } from '../utils/httpError.js';
 import { escapeRegex } from '../utils/money.js';
 
@@ -134,8 +134,8 @@ r.get('/products', async (req, res) => {
     },
   ]);
   const items = result.items as { variants: { sku: string; mrp: number; price: number }[] }[];
-  const loc = await onlineLocation();
-  const stock = await Inventory.find({ location: loc._id, sku: { $in: items.flatMap((p) => p.variants.map((v) => v.sku)) } }).lean();
+  const loc = await optionalOnlineLocation();
+  const stock = loc ? await Inventory.find({ location: loc._id, sku: { $in: items.flatMap((p) => p.variants.map((v) => v.sku)) } }).lean() : [];
   const qty = new Map(stock.map((s) => [s.sku, s.qty]));
   res.json({
     category,
@@ -150,11 +150,39 @@ r.get('/products', async (req, res) => {
 r.get('/products/:slug', async (req, res) => {
   const p = await Product.findOne({ slug: req.params.slug, isActive: true, onlineVisible: true }).populate('category', 'name slug parent').populate('brand', 'name slug').select('-variants.costPrice');
   if (!p) throw new HttpError(404, 'Product not found');
-  const loc = await onlineLocation();
-  const stock = await Inventory.find({ location: loc._id, sku: { $in: p.variants.map((v) => v.sku) } }).lean();
+  const loc = await optionalOnlineLocation();
+  const stock = loc ? await Inventory.find({ location: loc._id, sku: { $in: p.variants.map((v) => v.sku) } }).lean() : [];
   const qty = new Map(stock.map((s) => [s.sku, s.qty]));
   const reviews = await Review.find({ product: p._id, status: 'approved' }).sort({ createdAt: -1 }).limit(20).lean();
-  const related = await Product.find({ category: p.category, _id: { $ne: p._id }, isActive: true, onlineVisible: true }).sort({ soldCount: -1 }).limit(8).select('name slug images variants.price variants.mrp ratingAvg ratingCount').lean();
+  const selectRel = 'name slug images variants.price variants.mrp ratingAvg ratingCount';
+  const sameCat = await Product.find({ category: p.category, _id: { $ne: p._id }, isActive: true, onlineVisible: true })
+    .sort({ soldCount: -1 })
+    .limit(8)
+    .select(selectRel)
+    .lean();
+  let related = sameCat;
+  if (related.length < 8) {
+    const exclude = [p._id, ...related.map((x) => x._id)];
+    const catObj = p.category as unknown as { parent?: Types.ObjectId | null } | null;
+    if (catObj?.parent) {
+      const siblingIds = await Category.find({ parent: catObj.parent, isActive: true }).distinct('_id');
+      const fromSiblings = await Product.find({ category: { $in: siblingIds }, _id: { $nin: exclude }, isActive: true, onlineVisible: true })
+        .sort({ soldCount: -1 })
+        .limit(8 - related.length)
+        .select(selectRel)
+        .lean();
+      related = [...related, ...fromSiblings];
+      exclude.push(...fromSiblings.map((x) => x._id));
+    }
+    if (related.length < 8) {
+      const more = await Product.find({ _id: { $nin: exclude }, isActive: true, onlineVisible: true })
+        .sort({ soldCount: -1, createdAt: -1 })
+        .limit(8 - related.length)
+        .select(selectRel)
+        .lean();
+      related = [...related, ...more];
+    }
+  }
   const crumbs = [];
   let cur = p.category as unknown as { _id: Types.ObjectId; name: string; slug: string; parent?: Types.ObjectId | null } | null;
   while (cur) {

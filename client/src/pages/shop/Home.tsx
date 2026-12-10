@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import ProductCard from '../../components/ProductCard';
 import { Loading } from '../../components/ui';
 import { api } from '../../lib/api';
-import { inr, off } from '../../lib/format';
+import { inr } from '../../lib/format';
 import { useShop } from '../../lib/settings';
-import type { Brand, Product } from '../../lib/types';
+import type { Brand, Category, Product } from '../../lib/types';
 
 interface Offer {
   _id: string;
@@ -15,20 +15,6 @@ interface Offer {
   type: string;
   value: number;
   minOrder: number;
-}
-
-const TINTS = ['from-orange-100 to-rose-100', 'from-sky-100 to-indigo-100', 'from-emerald-100 to-teal-100', 'from-violet-100 to-fuchsia-100', 'from-amber-100 to-yellow-100', 'from-pink-100 to-rose-100'];
-
-function useCountdown() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  const s = Math.max(0, Math.floor((end.getTime() - now) / 1000));
-  return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0'));
 }
 
 function Rail({ title, sub, href, items }: { title: string; sub?: string; href: string; items: Product[] | null }) {
@@ -58,6 +44,119 @@ function Rail({ title, sub, href, items }: { title: string; sub?: string; href: 
   );
 }
 
+function CategoryStyleRail({ cat, allCategories, isFirst }: { cat: Category; allCategories: Category[]; isFirst: boolean }) {
+  const [index, setIndex] = useState(0);
+  const [animate, setAnimate] = useState(true);
+  const [selectedSubId, setSelectedSubId] = useState('');
+
+  const rawSubs = allCategories.filter((c) => c.parent === cat._id);
+  const subCats = [...rawSubs].sort((a, b) => {
+    const ag = /girl/i.test(a.name) ? 0 : /boy/i.test(a.name) ? 1 : 2;
+    const bg = /girl/i.test(b.name) ? 0 : /boy/i.test(b.name) ? 1 : 2;
+    return ag - bg;
+  });
+  const hasNested = subCats.some((s) => allCategories.some((g) => g.parent === s._id));
+  const activeSub = hasNested ? subCats.find((s) => s._id === selectedSubId) || subCats[0] || null : null;
+  const activeChildren = activeSub ? allCategories.filter((c) => c.parent === activeSub._id) : [];
+  const cards = activeSub ? (activeChildren.length > 0 ? activeChildren : [activeSub]) : subCats.length > 0 ? subCats : [cat];
+  const canAutoPlay = cards.length > 4;
+  const loopCards = canAutoPlay ? [...cards, ...cards.slice(0, 4)] : cards;
+
+  useEffect(() => {
+    setAnimate(false);
+    setIndex(0);
+  }, [activeSub?._id]);
+
+  useEffect(() => {
+    if (!canAutoPlay) return;
+    const t = setInterval(() => {
+      setAnimate(true);
+      setIndex((i) => i + 1);
+    }, 2800);
+    return () => clearInterval(t);
+  }, [canAutoPlay, cards.length, activeSub?._id]);
+
+  const onTransitionEnd = () => {
+    if (canAutoPlay && index >= cards.length) {
+      setAnimate(false);
+      setIndex(0);
+    }
+  };
+
+  return (
+    <section id={`cat-${cat._id}`} className="mx-auto mt-12 max-w-7xl scroll-mt-24 px-4">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+            {cat.name} · Shop by category
+          </div>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#1A1816] md:text-3xl">
+            {isFirst ? 'Find Your Perfect Style' : cat.name}
+          </h2>
+          {hasNested && subCats.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {subCats.map((sub) => {
+                const active = activeSub?._id === sub._id;
+                return (
+                  <button
+                    key={sub._id}
+                    type="button"
+                    onClick={() => setSelectedSubId(sub._id)}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                      active ? 'bg-[#C6522C] text-white shadow-sm' : 'bg-white text-[#1A1816] ring-1 ring-slate-200 hover:ring-[#C6522C]'
+                    }`}
+                  >
+                    {sub.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <Link to={`/category/${(activeSub || cat).slug}`} className="text-xs font-semibold text-[#1A1816] hover:underline">
+          View All {(activeSub || cat).name} →
+        </Link>
+      </div>
+      <div className="overflow-hidden">
+        <div
+          onTransitionEnd={onTransitionEnd}
+          className={`-mx-2 flex [transform:translateX(calc(var(--idx)*-50%))] sm:[transform:translateX(calc(var(--idx)*-33.3333%))] lg:[transform:translateX(calc(var(--idx)*-25%))] ${animate ? 'transition-transform duration-700 ease-out' : ''}`}
+          style={{ '--idx': index } as React.CSSProperties}
+        >
+          {loopCards.map((c, idx) => {
+            const targetUrl =
+              c._id === cat._id
+                ? `/category/${cat.slug}`
+                : activeSub && c.parent === activeSub._id
+                  ? `/category/${activeSub.slug}?sub=${encodeURIComponent(c.slug)}`
+                  : `/category/${cat.slug}?sub=${encodeURIComponent(c.slug)}`;
+            return (
+            <div key={`${c._id}-${idx}`} className="w-1/2 shrink-0 px-2 sm:w-1/3 lg:w-1/4">
+              <Link to={targetUrl} className="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-[#EAE3DC]">
+                {c.image ? (
+                  <img src={c.image} alt={c.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Icon name="grid" className="h-12 w-12 text-slate-400" />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                  <div className="text-base font-bold leading-snug">{c.name}</div>
+                  <div className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-white/85 group-hover:text-white">
+                    Explore Now <span>→</span>
+                  </div>
+                </div>
+              </Link>
+            </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
   const { settings, categories } = useShop();
   const [featured, setFeatured] = useState<Product[] | null>(null);
@@ -66,8 +165,9 @@ export default function Home() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [slide, setSlide] = useState(0);
+  const [selectedHeroId, setSelectedHeroId] = useState<string>('');
   const [copied, setCopied] = useState('');
-  const [h, m, s] = useCountdown();
+  const subSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     api.get('/shop/products?featured=1&limit=8').then((r) => setFeatured(r.data.items));
@@ -77,15 +177,27 @@ export default function Home() {
     api.get('/shop/offers').then((r) => setOffers(r.data.offers));
   }, []);
   const banners = settings?.banners?.length ? settings.banners : [{ image: '', title: settings?.storeName || 'World of Unity', subtitle: settings?.tagline || '', link: '/search' }];
+  const roots = categories.filter((c) => !c.parent);
+  const heroSlidesCount = Math.max(1, roots.length || banners.length);
   useEffect(() => {
-    const t = setInterval(() => setSlide((x) => (x + 1) % banners.length), 6000);
+    if (selectedHeroId) return;
+    const t = setInterval(() => setSlide((x) => (x + 1) % heroSlidesCount), 6000);
     return () => clearInterval(t);
-  }, [banners.length]);
+  }, [heroSlidesCount, selectedHeroId]);
 
   const b = banners[slide % banners.length];
-  const roots = categories.filter((c) => !c.parent);
-  const deals = [...(popular || [])].sort((a, z) => off(z.variants[0].mrp, z.variants[0].price) - off(a.variants[0].mrp, a.variants[0].price)).slice(0, 4);
-  const heroPicks = (featured || []).slice(0, 3);
+  const activeHeroCat = roots.find((c) => c._id === selectedHeroId) || roots[slide % Math.max(1, roots.length)] || null;
+  const heroImage = activeHeroCat?.image || b.image;
+  const stripItems = roots;
+
+  const onHeroImageClick = () => {
+    if (activeHeroCat) {
+      setSelectedHeroId(activeHeroCat._id);
+      document.getElementById(`cat-${activeHeroCat._id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      subSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const copy = (code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
@@ -94,87 +206,94 @@ export default function Home() {
   };
 
   return (
-    <div>
-      {/* hero */}
-      <section className="mx-auto max-w-7xl px-4 pt-5">
-        <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
-          <div className="relative min-h-[340px] overflow-hidden rounded-[28px] bg-night-900 text-white md:min-h-[420px]">
-            {b.image ? <img src={b.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" /> : <div className="unity-gradient absolute -right-24 -top-24 h-96 w-96 rounded-full opacity-60 blur-3xl" />}
-            <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-mint-500/30 blur-3xl" />
-            <div className="relative flex h-full flex-col justify-between p-7 md:p-12">
-              <div key={slide} className="animate-rise">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur">
-                  <Icon name="bolt" className="h-3.5 w-3.5 text-brand-500" /> {settings?.storeName}
-                </span>
-                <h1 className="mt-4 max-w-xl text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">{b.title}</h1>
-                {b.subtitle && <p className="mt-4 max-w-md text-base text-white/75 md:text-lg">{b.subtitle}</p>}
-                <div className="mt-7 flex flex-wrap gap-3">
-                  <Link to={b.link || '/search'} className="rounded-2xl bg-white px-6 py-3 text-sm font-bold text-night-900 transition hover:bg-brand-50">
-                    Shop now
-                  </Link>
-                  <Link to="/stores" className="rounded-2xl border border-white/30 px-6 py-3 text-sm font-bold text-white hover:bg-white/10">
-                    Find a store
-                  </Link>
-                </div>
-              </div>
-              <div className="mt-8 flex items-center gap-2">
-                {banners.map((_, i) => (
-                  <button key={i} onClick={() => setSlide(i)} aria-label={`Slide ${i + 1}`} className={`h-1.5 rounded-full transition-all ${i === slide % banners.length ? 'w-8 bg-white' : 'w-3 bg-white/40'}`} />
-                ))}
-              </div>
-            </div>
-            {heroPicks.length > 0 && (
-              <div className="pointer-events-none absolute bottom-6 right-6 hidden gap-3 xl:flex">
-                {heroPicks.map((p, i) => (
-                  <img key={p._id} src={p.images[0]} alt="" className="h-36 w-28 rounded-2xl object-cover shadow-2xl ring-4 ring-white/10" style={{ transform: `translateY(${i % 2 ? -24 : 0}px) rotate(${(i - 1) * 4}deg)` }} />
-                ))}
+    <div className="bg-[#FAF3EF]">
+      {/* Full-Width Main Category Hero Banner */}
+      <section className="relative bg-[#F2ECE6]">
+        <div className="relative w-full overflow-hidden">
+          <button
+            type="button"
+            onClick={onHeroImageClick}
+            title={activeHeroCat ? `Click to view ${activeHeroCat.name} sub-categories` : 'Explore categories'}
+            className="group relative block h-[320px] w-full overflow-hidden bg-[#E7DFD7] sm:h-[420px] lg:h-[500px]"
+          >
+            {heroImage ? (
+              <img src={heroImage} alt={activeHeroCat?.name || 'Category banner'} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-slate-400">
+                <Icon name="grid" className="h-16 w-16" />
               </div>
             )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-            <Link to="/search?sort=popular" className="group relative overflow-hidden rounded-[28px] bg-gradient-to-br from-brand-500 to-rose-500 p-6 text-white">
-              <div className="text-xs font-bold uppercase tracking-widest text-white/70">Deal of the day</div>
-              <div className="mt-2 text-2xl font-extrabold leading-tight">Biggest savings, today only</div>
-              <div className="mt-4 flex gap-2 font-mono text-lg font-bold">
-                {[h, m, s].map((x, i) => (
-                  <span key={i} className="rounded-xl bg-white/20 px-2.5 py-1 backdrop-blur">
-                    {x}
-                  </span>
-                ))}
-              </div>
-              <Icon name="gift" className="absolute -bottom-4 -right-4 h-32 w-32 text-white/15 transition group-hover:rotate-12" />
-            </Link>
-            <Link to="/stores" className="group relative overflow-hidden rounded-[28px] bg-mint-500 p-6 text-night-900">
-              <div className="text-xs font-bold uppercase tracking-widest text-night-900/60">Online + offline</div>
-              <div className="mt-2 text-2xl font-extrabold leading-tight">Shop online, pick your store</div>
-              <div className="mt-4 inline-flex items-center gap-1 text-sm font-bold">
-                See store locations <Icon name="chevron" className="h-4 w-4" />
-              </div>
-              <Icon name="store" className="absolute -bottom-4 -right-4 h-32 w-32 text-night-900/10 transition group-hover:-rotate-6" />
-            </Link>
+          </button>
+
+          {roots.length > 1 && (
+            <div className="absolute right-4 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full bg-white/85 px-1.5 py-2.5 text-[11px] font-bold text-slate-600 backdrop-blur">
+              {roots.map((c, i) => (
+                <button
+                  key={c._id}
+                  type="button"
+                  onClick={() => (setSelectedHeroId(c._id), setSlide(i))}
+                  className={`transition ${activeHeroCat?._id === c._id ? 'text-[#1A1816] underline underline-offset-4' : 'text-slate-400 hover:text-slate-700'}`}
+                >
+                  {String(i + 1).padStart(2, '0')}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Floating Circular Sub-Category Strip */}
+      <section ref={subSectionRef} id="sub-categories" className="relative z-10 mx-auto -mt-12 max-w-6xl px-4">
+        <div className="rounded-2xl bg-[#C6522C] px-5 py-6 shadow-sm md:px-10">
+          <div className="no-scrollbar flex items-start justify-start gap-8 overflow-x-auto pt-1.5 pb-1 sm:justify-evenly md:gap-10">
+            {stripItems.map((c) => (
+              <Link key={c._id} to={`/category/${c.slug}`} className="group flex w-24 shrink-0 flex-col items-center text-center sm:w-28">
+                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-white ring-2 ring-white/80 transition group-hover:-translate-y-0.5 group-hover:ring-white sm:h-24 sm:w-24">
+                  {c.image ? (
+                    <img src={c.image} alt={c.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                  ) : (
+                    <Icon name="grid" className="h-7 w-7 text-[#C6522C]" />
+                  )}
+                </div>
+                <span className="mt-2.5 text-xs font-semibold leading-tight text-white/95 group-hover:text-white sm:text-sm">{c.name}</span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* categories */}
-      <section className="mx-auto mt-12 max-w-7xl px-4">
-        <div className="mb-5 flex items-end justify-between">
-          <h2 className="section-title">Shop by category</h2>
-          <Link to="/search" className="text-sm font-bold text-brand-700">
-            Browse all
-          </Link>
-        </div>
-        <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 md:grid md:grid-cols-6 md:overflow-visible">
-          {roots.map((c, i) => (
-            <Link key={c._id} to={`/category/${c.slug}`} className="group flex w-28 shrink-0 flex-col items-center text-center md:w-auto">
-              <div className={`relative aspect-square w-full overflow-hidden rounded-[26px] bg-gradient-to-br ${TINTS[i % TINTS.length]} p-3 transition group-hover:-translate-y-1 group-hover:shadow-soft`}>
-                {c.image ? <img src={c.image} alt="" className="h-full w-full rounded-2xl object-cover" /> : <Icon name="grid" className="m-auto h-10 w-10 text-slate-400" />}
-              </div>
-              <div className="mt-2 text-sm font-bold text-night-900">{c.name}</div>
-              {c.productCount ? <div className="text-[11px] text-slate-400">{c.productCount} items</div> : null}
-            </Link>
-          ))}
-        </div>
+      {/* Per-Main-Category Horizontal Auto-Play Sections */}
+      {roots.map((cat, idx) => (
+        <CategoryStyleRail
+          key={cat._id}
+          cat={cat}
+          allCategories={categories}
+          isFirst={idx === 0}
+        />
+      ))}
+
+      {/* 2-Column Editorial Promo Pair */}
+      <section className="mx-auto mt-12 grid max-w-7xl gap-4 px-4 md:grid-cols-2">
+        <Link to="/search?sort=popular" className="group relative flex min-h-[210px] items-center justify-between overflow-hidden rounded-2xl bg-[#F2ECE5] p-7">
+          <div className="relative z-10 max-w-xs">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Limited time offer</div>
+            <div className="mt-2 text-2xl font-bold leading-tight text-[#1A1816] md:text-3xl">Biggest Savings, Today Only</div>
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1A1816] px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-slate-800">
+              Shop The Sale →
+            </div>
+          </div>
+          {roots[0]?.image && <img src={roots[0].image} alt="" className="absolute bottom-0 right-0 h-full w-44 object-cover opacity-85 transition duration-500 group-hover:scale-105" />}
+        </Link>
+        <Link to="/search?sort=newest" className="group relative flex min-h-[210px] items-center justify-between overflow-hidden rounded-2xl bg-[#EFEBE4] p-7">
+          <div className="relative z-10 max-w-xs">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">New arrivals</div>
+            <div className="mt-2 text-2xl font-bold leading-tight text-[#1A1816] md:text-3xl">Fresh Styles Just Landed</div>
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1A1816] px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-slate-800">
+              Explore New In →
+            </div>
+          </div>
+          {roots[1]?.image && <img src={roots[1].image} alt="" className="absolute bottom-0 right-0 h-full w-44 object-cover opacity-85 transition duration-500 group-hover:scale-105" />}
+        </Link>
       </section>
 
       {/* offers */}
@@ -195,33 +314,6 @@ export default function Home() {
                 </button>
               </div>
             ))}
-          </div>
-        </section>
-      )}
-
-      {/* deals */}
-      {deals.length > 0 && (
-        <section className="mx-auto mt-14 max-w-7xl px-4">
-          <div className="rounded-[28px] bg-night-900 p-6 md:p-8">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-widest text-brand-500">Limited time</div>
-                <h2 className="text-2xl font-extrabold text-white md:text-3xl">Top deals right now</h2>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-white/70">
-                Ends in
-                {[h, m, s].map((x, i) => (
-                  <span key={i} className="rounded-lg bg-white/10 px-2 py-1 font-mono font-bold text-white">
-                    {x}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {deals.map((p) => (
-                <ProductCard key={p._id} p={p} />
-              ))}
-            </div>
           </div>
         </section>
       )}
@@ -262,17 +354,17 @@ export default function Home() {
       <Rail title="New arrivals" sub="Fresh in this week" href="/search?sort=newest" items={newest} />
 
       <section className="mx-auto mt-16 max-w-7xl px-4">
-        <div className="unity-gradient relative overflow-hidden rounded-[28px] p-8 text-white md:p-12">
+        <div className="relative overflow-hidden rounded-[28px] bg-[#C6522C] p-8 text-white shadow-sm md:p-12">
           <div className="relative grid items-center gap-6 md:grid-cols-2">
             <div>
               <h2 className="text-3xl font-extrabold">Get 10% off your first order</h2>
-              <p className="mt-2 text-white/80">Create an account and use code WELCOME10 at checkout. Track orders, save addresses and wishlist favourites.</p>
+              <p className="mt-2 text-white/85">Create an account and use code WELCOME10 at checkout. Track orders, save addresses and wishlist favourites.</p>
             </div>
             <div className="flex flex-wrap gap-3 md:justify-end">
-              <Link to="/register" className="rounded-2xl bg-white px-6 py-3 text-sm font-bold text-night-900">
+              <Link to="/register" className="rounded-2xl bg-white px-6 py-3 text-sm font-bold text-[#C6522C] transition hover:bg-[#FAF3EF]">
                 Create free account
               </Link>
-              <Link to="/search" className="rounded-2xl border border-white/40 px-6 py-3 text-sm font-bold">
+              <Link to="/search" className="rounded-2xl border border-white/50 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/10">
                 Start shopping
               </Link>
             </div>

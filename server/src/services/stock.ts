@@ -56,8 +56,12 @@ export async function setStock(locationId: Types.ObjectId | string, line: StockL
   return inv!;
 }
 
+export async function optionalOnlineLocation() {
+  return (await Location.findOne({ fulfilsOnline: true, isActive: true })) ?? (await Location.findOne({ type: 'warehouse', isActive: true })) ?? (await Location.findOne({ isActive: true }));
+}
+
 export async function onlineLocation() {
-  const loc = (await Location.findOne({ fulfilsOnline: true, isActive: true })) ?? (await Location.findOne({ type: 'warehouse', isActive: true })) ?? (await Location.findOne({ isActive: true }));
+  const loc = await optionalOnlineLocation();
   if (!loc) throw new HttpError(503, 'No fulfilment location configured');
   return loc;
 }

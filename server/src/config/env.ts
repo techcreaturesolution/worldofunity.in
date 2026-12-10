@@ -43,10 +43,17 @@ export const env = {
   },
   // Without provider keys, payments and shipments run in demo mode (never in production).
   demoMode: (process.env.NODE_ENV || 'development') !== 'production' && bool(process.env.DEMO_MODE, true),
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+    folder: process.env.CLOUDINARY_FOLDER || 'worldofunity',
+  },
 };
 
 export const razorpayLive = () => Boolean(env.razorpay.keyId && env.razorpay.keySecret);
 export const shiprocketLive = () => Boolean(env.shiprocket.email && env.shiprocket.password);
+export const cloudinaryLive = () => Boolean(env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret);
 
 export function assertSecureConfig() {
   const devLike = ['development', 'test'].includes(process.env.NODE_ENV ?? '');
