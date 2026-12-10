@@ -1,7 +1,10 @@
 import axios, { isAxiosError } from 'axios';
 
+const rawBase = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const baseURL = rawBase ? (rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`) : '/api';
+
 export const TOKEN_KEY = 'wou_token';
-export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api' });
+export const api = axios.create({ baseURL });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);

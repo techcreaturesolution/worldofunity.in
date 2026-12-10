@@ -1,29 +1,61 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ShopLayout from './components/ShopLayout';
-import { AccountLayout, Addresses, MyOrder, MyOrders, Profile, Wishlist } from './pages/account/Account';
-import { Brands, Categories, ProductForm, Products } from './pages/admin/Catalog';
-import Dashboard from './pages/admin/Dashboard';
-import { Locations, Movements, Stock, Transfers } from './pages/admin/Inventory';
-import { AdminLayout } from './pages/admin/Layout';
-import { Audit, Coupons, CustomerDetail, Customers, Reports, Reviews, Roles, SettingsPage, StaffUsers } from './pages/admin/Manage';
-import { OrderDetail, OrderList } from './pages/admin/Orders';
-import { PosBilling, PosSale, PosSales } from './pages/admin/Pos';
-import { ForgotPassword, Login, Register, ResetPassword } from './pages/shop/Auth';
-import Cart from './pages/shop/Cart';
-import Checkout from './pages/shop/Checkout';
+import { Loading } from './components/ui';
 import Home from './pages/shop/Home';
-import Listing from './pages/shop/Listing';
-import Policy from './pages/shop/Policy';
-import ProductPage from './pages/shop/ProductPage';
-import Stores from './pages/shop/Stores';
+
+const Listing = lazy(() => import('./pages/shop/Listing'));
+const ProductPage = lazy(() => import('./pages/shop/ProductPage'));
+const Cart = lazy(() => import('./pages/shop/Cart'));
+const Checkout = lazy(() => import('./pages/shop/Checkout'));
+const Policy = lazy(() => import('./pages/shop/Policy'));
+const Stores = lazy(() => import('./pages/shop/Stores'));
+
+const Login = lazy(() => import('./pages/shop/Auth').then((m) => ({ default: m.Login })));
+const Register = lazy(() => import('./pages/shop/Auth').then((m) => ({ default: m.Register })));
+const ForgotPassword = lazy(() => import('./pages/shop/Auth').then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import('./pages/shop/Auth').then((m) => ({ default: m.ResetPassword })));
+
+const AccountLayout = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.AccountLayout })));
+const MyOrders = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.MyOrders })));
+const MyOrder = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.MyOrder })));
+const Addresses = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.Addresses })));
+const Wishlist = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.Wishlist })));
+const Profile = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.Profile })));
+
+const AdminLayout = lazy(() => import('./pages/admin/Layout').then((m) => ({ default: m.AdminLayout })));
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
+const Products = lazy(() => import('./pages/admin/Catalog').then((m) => ({ default: m.Products })));
+const ProductForm = lazy(() => import('./pages/admin/Catalog').then((m) => ({ default: m.ProductForm })));
+const Categories = lazy(() => import('./pages/admin/Catalog').then((m) => ({ default: m.Categories })));
+const Brands = lazy(() => import('./pages/admin/Catalog').then((m) => ({ default: m.Brands })));
+const Locations = lazy(() => import('./pages/admin/Inventory').then((m) => ({ default: m.Locations })));
+const Movements = lazy(() => import('./pages/admin/Inventory').then((m) => ({ default: m.Movements })));
+const Stock = lazy(() => import('./pages/admin/Inventory').then((m) => ({ default: m.Stock })));
+const Transfers = lazy(() => import('./pages/admin/Inventory').then((m) => ({ default: m.Transfers })));
+const OrderDetail = lazy(() => import('./pages/admin/Orders').then((m) => ({ default: m.OrderDetail })));
+const OrderList = lazy(() => import('./pages/admin/Orders').then((m) => ({ default: m.OrderList })));
+const PosBilling = lazy(() => import('./pages/admin/Pos').then((m) => ({ default: m.PosBilling })));
+const PosSale = lazy(() => import('./pages/admin/Pos').then((m) => ({ default: m.PosSale })));
+const PosSales = lazy(() => import('./pages/admin/Pos').then((m) => ({ default: m.PosSales })));
+const Audit = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.Audit })));
+const Coupons = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.Coupons })));
+const CustomerDetail = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.CustomerDetail })));
+const Customers = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.Customers })));
+const Reports = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.Reports })));
+const Reviews = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.Reviews })));
+const Roles = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.Roles })));
+const SettingsPage = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.SettingsPage })));
+const StaffUsers = lazy(() => import('./pages/admin/Manage').then((m) => ({ default: m.StaffUsers })));
 
 export default function App() {
   return (
     <>
       <ToastContainer position="top-right" autoClose={3000} newestOnTop closeOnClick pauseOnHover theme="light" />
-      <Routes>
+      <Suspense fallback={<Loading />}>
+        <Routes>
       <Route element={<ShopLayout />}>
         <Route index element={<Home />} />
         <Route path="category/:slug" element={<Listing />} />
@@ -72,8 +104,9 @@ export default function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="audit" element={<Audit />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      </Suspense>
     </>
   );
 }
