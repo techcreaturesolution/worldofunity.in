@@ -22,11 +22,11 @@ export default function Checkout() {
   const [save, setSave] = useState(true);
   const [coupon, setCoupon] = useState('');
   const [applied, setApplied] = useState('');
-  const [methodChoice, setMethod] = useState<'razorpay' | 'cod'>('razorpay');
-  const method = settings && !settings.razorpay.enabled ? 'cod' : methodChoice;
+  const method = 'razorpay' as const;
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [savingAddr, setSavingAddr] = useState(false);
   const [note, setNote] = useState('');
 
   useEffect(() => {
@@ -80,46 +80,108 @@ export default function Checkout() {
   const f = (k: keyof Address) => ({ value: (form[k] as string) || '', onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="mb-4 text-2xl font-bold">Checkout</h1>
-      <div className="grid gap-6 md:grid-cols-[1fr_340px]">
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <h1 className="mb-6 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Checkout</h1>
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          <section className="card p-5">
-            <h2 className="mb-3 font-bold">1. Delivery address</h2>
-            <div className="space-y-2">
-              {addresses.map((a) => (
-                <label key={a._id} className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-sm ${addressId === a._id ? 'border-brand-500 bg-brand-50' : 'border-slate-200'}`}>
-                  <input type="radio" checked={addressId === a._id} onChange={() => setAddressId(a._id!)} />
-                  <span>
-                    <b>{a.name}</b> · {a.phone}
-                    <br />
-                    {[a.line1, a.line2, a.landmark].filter(Boolean).join(', ')}, {a.city}, {a.state} - {a.pincode}
-                  </span>
-                </label>
-              ))}
-              <label className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-sm ${!addressId ? 'border-brand-500 bg-brand-50' : 'border-slate-200'}`}>
-                <input type="radio" checked={!addressId} onChange={() => setAddressId('')} /> Deliver to a new address
-              </label>
+          {/* 1. Delivery Address */}
+          <section className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#C6522C] text-xs font-bold text-white">1</span>
+                <h2 className="text-base font-extrabold text-slate-900">Delivery address</h2>
+              </div>
+              {addresses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAddressId(addressId ? '' : addresses[0]._id || '')}
+                  className="text-xs font-semibold text-[#C6522C] hover:underline"
+                >
+                  {addressId ? '+ Add new address' : 'Use saved address'}
+                </button>
+              )}
             </div>
+
+            {addresses.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {addresses.map((a) => {
+                  const selected = addressId === a._id;
+                  return (
+                    <button
+                      key={a._id}
+                      type="button"
+                      onClick={() => setAddressId(a._id!)}
+                      className={`flex flex-col justify-between rounded-xl border p-4 text-left text-sm transition ${
+                        selected
+                          ? 'border-[#C6522C] bg-[#FAF3EF]/70 ring-1 ring-[#C6522C]/30'
+                          : 'border-[#E5D7CE] bg-white hover:border-[#C6522C]/50'
+                      }`}
+                    >
+                      <div className="flex w-full items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">{a.name}</span>
+                          {a.label && (
+                            <span className="rounded-full border border-[#E5D7CE] bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                              {a.label}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
+                            selected ? 'border-[#C6522C] bg-[#C6522C] text-white' : 'border-slate-300 bg-white text-transparent'
+                          }`}
+                        >
+                          ✓
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs font-medium text-slate-500">{a.phone}</div>
+                      <div className="mt-2 text-xs leading-relaxed text-slate-600">
+                        {[a.line1, a.line2, a.landmark].filter(Boolean).join(', ')}
+                        <br />
+                        <span className="font-medium text-slate-800">
+                          {a.city}, {a.state} - {a.pincode}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => setAddressId('')}
+                  className={`flex min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 text-center text-sm transition ${
+                    !addressId
+                      ? 'border-[#C6522C] bg-[#FAF3EF]/70 text-[#C6522C]'
+                      : 'border-[#D8C7BC] bg-slate-50/50 text-slate-600 hover:border-[#C6522C] hover:text-[#C6522C]'
+                  }`}
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg font-bold shadow-sm ring-1 ring-[#E5D7CE]">
+                    +
+                  </span>
+                  <span className="text-xs font-bold">Deliver to a new address</span>
+                </button>
+              </div>
+            )}
+
             {!addressId && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className={`${addresses.length > 0 ? 'mt-5 border-t border-slate-100 pt-5' : ''} grid gap-3.5 sm:grid-cols-2`}>
                 <Field label="Full name">
-                  <input className="input" {...f('name')} />
+                  <input className="input" placeholder="Recipient full name" {...f('name')} />
                 </Field>
                 <Field label="Mobile">
-                  <input className="input" maxLength={10} {...f('phone')} />
+                  <input className="input" placeholder="10-digit mobile number" maxLength={10} {...f('phone')} />
                 </Field>
                 <Field label="Address line 1" className="sm:col-span-2">
-                  <input className="input" {...f('line1')} />
+                  <input className="input" placeholder="House / Flat no., Building, Street" {...f('line1')} />
                 </Field>
                 <Field label="Address line 2">
-                  <input className="input" {...f('line2')} />
+                  <input className="input" placeholder="Area, Colony (optional)" {...f('line2')} />
                 </Field>
                 <Field label="Landmark">
-                  <input className="input" {...f('landmark')} />
+                  <input className="input" placeholder="Near school, temple, etc." {...f('landmark')} />
                 </Field>
                 <Field label="City">
-                  <input className="input" {...f('city')} />
+                  <input className="input" placeholder="City" {...f('city')} />
                 </Field>
                 <Field label="State">
                   <select className="input" {...f('state')}>
@@ -129,37 +191,61 @@ export default function Checkout() {
                   </select>
                 </Field>
                 <Field label="Pincode">
-                  <input className="input" maxLength={6} {...f('pincode')} />
+                  <input className="input" placeholder="6-digit pincode" maxLength={6} {...f('pincode')} />
                 </Field>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> Save this address
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 sm:col-span-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> Save this address for future orders
+                  </label>
+                  <button
+                    type="button"
+                    disabled={savingAddr || !form.name.trim() || form.phone.length < 10 || !form.line1.trim() || !form.city.trim() || form.pincode.length !== 6}
+                    onClick={async () => {
+                      setSavingAddr(true);
+                      setError('');
+                      try {
+                        const r = await api.post('/account/addresses', { label: 'Home', ...form, isDefault: addresses.length === 0 });
+                        setAddresses(r.data.addresses);
+                        const added = r.data.addresses[r.data.addresses.length - 1];
+                        if (added?._id) setAddressId(added._id);
+                        setForm(blank);
+                      } catch (err) {
+                        setError(errorMessage(err));
+                      } finally {
+                        setSavingAddr(false);
+                      }
+                    }}
+                    className="btn-primary btn-sm px-5 py-2"
+                  >
+                    {savingAddr ? 'Saving…' : 'Save address'}
+                  </button>
+                </div>
               </div>
             )}
           </section>
 
-          <section className="card p-5">
-            <h2 className="mb-3 font-bold">2. Payment method</h2>
-            <div className="space-y-2 text-sm">
-              {settings?.razorpay.enabled && (
-                <label className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${method === 'razorpay' ? 'border-brand-500 bg-brand-50' : 'border-slate-200'}`}>
-                  <input type="radio" checked={method === 'razorpay'} onChange={() => setMethod('razorpay')} />
-                  <span>
-                    <b>Pay online</b> — UPI, cards, net banking, wallets (Razorpay){settings.razorpay.demo && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800">demo</span>}
-                  </span>
-                </label>
-              )}
-              <label className={`flex gap-3 rounded-lg border p-3 ${quote && !quote.codAvailable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${method === 'cod' ? 'border-brand-500 bg-brand-50' : 'border-slate-200'}`}>
-                <input type="radio" disabled={Boolean(quote && !quote.codAvailable)} checked={method === 'cod'} onChange={() => setMethod('cod')} />
-                <span>
-                  <b>Cash on Delivery</b>
-                  {settings?.cod.charge ? ` (+${inr(settings.cod.charge)} COD charge)` : ''}
-                  {quote && !quote.codAvailable && <span className="block text-xs text-red-600">{quote.codReason}</span>}
+          {/* 2. Payment Method */}
+          <section className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm">
+            <div className="mb-4 flex items-center gap-2.5 border-b border-slate-100 pb-3.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#C6522C] text-xs font-bold text-white">2</span>
+              <h2 className="text-base font-extrabold text-slate-900">Payment method</h2>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C6522C] bg-[#FAF3EF]/70 p-4 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C6522C] text-[11px] font-bold text-white">
+                  ✓
                 </span>
-              </label>
+                <div>
+                  <div className="font-bold text-slate-900">
+                    Pay online — UPI, cards, net banking, wallets (Razorpay)
+                    {settings?.razorpay.demo && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">demo</span>}
+                  </div>
+                  <div className="text-xs text-slate-500">100% secure encrypted online checkout</div>
+                </div>
+              </div>
             </div>
             <Field label="Order note (optional)" className="mt-4">
-              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+              <input className="input" placeholder="Any delivery instructions..." value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
             </Field>
           </section>
         </div>
@@ -226,7 +312,7 @@ export default function Checkout() {
             </div>
           )}
           <button className="btn-primary mt-4 w-full" disabled={busy || !quote} onClick={place}>
-            {busy ? 'Placing order…' : method === 'cod' ? 'Place order' : `Pay ${quote ? inr(quote.total) : ''}`}
+            {busy ? 'Placing order…' : `Pay ${quote ? inr(quote.total) : ''}`}
           </button>
           <Link to="/cart" className="mt-2 block text-center text-xs text-slate-500 hover:underline">
             Back to cart
