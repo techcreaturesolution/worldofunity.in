@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import ProductCard from '../../components/ProductCard';
@@ -35,6 +35,7 @@ export default function ProductPage() {
   const [wish, setWish] = useState(false);
   const [review, setReview] = useState({ rating: 5, title: '', comment: '' });
   const [showReviews, setShowReviews] = useState(true);
+  const buyingRef = useRef(false);
   const [offers, setOffers] = useState<{ code: string; description: string }[]>([]);
   useEffect(() => {
     api.get('/shop/offers').then((r) => setOffers(r.data.offers));
@@ -71,6 +72,10 @@ export default function ProductPage() {
   const stock = variant?.stock || 0;
   const add = (buy: boolean) => {
     if (!variant) return setMsg('Please choose an option');
+    if (buy) {
+      if (buyingRef.current) return;
+      buyingRef.current = true;
+    }
     cart.add({ sku: variant.sku, qty, name: p.name, slug: p.slug, image: p.images[0] || '', variant: Object.entries(variant.options || {}).map(([k, v]) => `${k}: ${v}`).join(', '), price: variant.price, mrp: variant.mrp });
     if (buy) nav('/checkout');
     else setMsg('Added to cart');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Alert, Field, Loading } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
@@ -26,6 +26,7 @@ export default function Checkout() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const placingRef = useRef(false);
   const [savingAddr, setSavingAddr] = useState(false);
   const [note, setNote] = useState('');
 
@@ -54,6 +55,8 @@ export default function Checkout() {
   if (!items.length) return <Navigate to="/cart" replace />;
 
   const place = async () => {
+    if (placingRef.current || busy || !quote) return;
+    placingRef.current = true;
     setError('');
     setBusy(true);
     try {
@@ -73,6 +76,7 @@ export default function Checkout() {
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      placingRef.current = false;
       setBusy(false);
     }
   };
@@ -311,8 +315,15 @@ export default function Checkout() {
               <Alert>{error}</Alert>
             </div>
           )}
-          <button className="btn-primary mt-4 w-full" disabled={busy || !quote} onClick={place}>
-            {busy ? 'Placing order…' : `Pay ${quote ? inr(quote.total) : ''}`}
+          <button type="button" className="btn-primary mt-4 w-full py-3 font-bold" disabled={busy || !quote} onClick={place}>
+            {busy ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                Processing…
+              </span>
+            ) : (
+              `Pay ${quote ? inr(quote.total) : ''}`
+            )}
           </button>
           <Link to="/cart" className="mt-2 block text-center text-xs text-slate-500 hover:underline">
             Back to cart
