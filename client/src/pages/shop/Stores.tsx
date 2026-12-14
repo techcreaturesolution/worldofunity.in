@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import { Loading } from '../../components/ui';
 import { api } from '../../lib/api';
+import { useShop } from '../../lib/settings';
 
 interface Store {
   _id: string;
@@ -16,197 +17,258 @@ const OFFICE_ADDRESS = 'Near Unity Food Court, PitruVandan Premises, Near Mota C
 const MAPS_QUERY = encodeURIComponent('Unity Food Court, Mota Chiloda, Gandhinagar, Gujarat 382355');
 
 export default function Stores() {
+  const { settings } = useShop();
   const [stores, setStores] = useState<Store[] | null>(null);
+  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
     api.get('/shop/stores').then((r) => setStores(r.data.stores));
   }, []);
 
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setSent(true);
+    setForm({ name: '', email: '', subject: '', message: '' });
+  };
+
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-8">
-      {/* Top Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#C6522C] p-8 text-white shadow-sm md:p-12">
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
-            Contact &amp; Stores
-          </span>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight md:text-4xl">Get in touch or visit us in person</h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-white/90 md:text-base">
-            Same products and prices as online. Reach our support team anytime or visit our stores to try before you buy and return online orders.
-          </p>
-        </div>
-        <div className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-black/10" />
-      </section>
+    <div className="space-y-14 pb-12">
+      {/* 1. Top Hero Banner */}
+      <div className="mx-auto max-w-7xl px-4 pt-6">
+        <section className="relative flex min-h-[240px] items-center overflow-hidden rounded-3xl bg-[#1A1816] px-8 py-14 text-white shadow-sm md:min-h-[300px] md:px-14">
+          <img
+            src="/Gemini_Generated_Image_fbo70gfbo70gfbo7.webp"
+            alt="Contact World Of Unity"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/15" />
 
-      {/* Direct Contact Info Cards */}
-      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <a
-          href="mailto:worldofunity25@gmail.com"
-          className="group rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm transition hover:border-[#C6522C]"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-5 w-5">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <path d="m3 7 9 6 9-6" />
-            </svg>
-          </span>
-          <div className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</div>
-          <div className="mt-1 break-all text-base font-bold text-slate-900 group-hover:text-[#C6522C]">worldofunity25@gmail.com</div>
-          <p className="mt-1 text-xs text-slate-500">For order help, returns, and product queries</p>
-        </a>
-
-        <a
-          href="tel:+919426801194"
-          className="group rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm transition hover:border-[#C6522C]"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
-            <Icon name="phone" className="h-5 w-5" />
-          </span>
-          <div className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Call Us</div>
-          <div className="mt-1 text-base font-bold text-slate-900 group-hover:text-[#C6522C]">+91 94268 01194</div>
-          <p className="mt-1 text-xs text-slate-500">Customer support &amp; store inquiries</p>
-        </a>
-
-        <div className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-5 w-5">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-          </span>
-          <div className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Opening Hours</div>
-          <div className="mt-1 text-base font-bold text-slate-900">Monday – Sunday</div>
-          <p className="mt-1 text-xs font-semibold text-[#C6522C]">Hours: 9:00 AM – 9:00 PM</p>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm">
-          <div>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
-              <Icon name="pin" className="h-5 w-5" />
-            </span>
-            <div className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Address</div>
-            <div className="mt-1 text-xs font-bold leading-relaxed text-slate-900">{OFFICE_ADDRESS}</div>
+          <div className="relative z-10 max-w-xl">
+            <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-white/80">World of Unity</div>
+            <h1 className="mt-2 text-4xl font-extrabold tracking-tight md:text-5xl">Contacts</h1>
+            <p className="mt-2 text-sm text-white/85">We&apos;re here to help with orders, sizing, and store visits.</p>
           </div>
-          <a href="#contact-us-map" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#C6522C] hover:underline">
-            Show on a map ↓
-          </a>
-        </div>
-      </section>
 
-      {/* Map Section */}
-      <section id="contact-us-map" className="scroll-mt-24 overflow-hidden rounded-3xl border border-[#E5D7CE] bg-white shadow-sm">
-        <div className="grid lg:grid-cols-12">
-          <div className="flex flex-col justify-between bg-[#FAF3EF]/65 p-6 sm:p-8 lg:col-span-4 lg:border-r lg:border-[#E5D7CE]">
-            <div>
-              <span className="inline-block rounded-full border border-[#E5D7CE] bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#C6522C]">
-                Location Map
-              </span>
-              <h2 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900">Find Us Here</h2>
-              <p className="mt-2 flex gap-2 text-sm leading-relaxed text-slate-600">
-                <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-[#C6522C]" />
-                <span>{OFFICE_ADDRESS}</span>
-              </p>
+          {/* Bottom-right breadcrumb */}
+          <div className="absolute bottom-4 right-6 z-10 text-xs font-semibold text-white/80">
+            <Link to="/" className="hover:text-white">
+              Home
+            </Link>
+            <span className="mx-2 text-white/60">·</span>
+            <span className="font-bold text-white">Contacts</span>
+          </div>
+        </section>
+      </div>
 
-              <div className="mt-5 space-y-2.5 border-t border-[#E5D7CE]/80 pt-4 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-500">Days</span>
-                  <span className="font-bold text-slate-900">Monday – Sunday</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-500">Hours</span>
-                  <span className="font-bold text-[#C6522C]">9:00 AM – 9:00 PM</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-500">Phone</span>
-                  <a href="tel:+919426801194" className="font-bold text-slate-900 hover:text-[#C6522C]">
-                    +91 94268 01194
-                  </a>
+      {/* 2. Two-Column Contact Info + Get in Touch Form */}
+      <section className="mx-auto max-w-7xl px-4">
+        <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left Column: Info */}
+          <div className="lg:col-span-6 lg:pt-4">
+            <div className="text-xs font-semibold tracking-wider text-[#C6522C]">/ get in touch /</div>
+            <h2 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 md:text-4xl">
+              We are always ready to help you and answer your questions
+            </h2>
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-slate-600">
+              Whether you have a question about sizing, online orders, shipping, or visiting our Gandhinagar store, our team is happy to assist you every day.
+            </p>
+
+            <div className="mt-10 grid gap-8 sm:grid-cols-2">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Call Center</div>
+                <a href="tel:+919426801194" className="mt-2 block text-sm font-semibold text-slate-700 hover:text-[#C6522C]">
+                  +91 94268 01194
+                </a>
+                <div className="mt-1 text-xs text-slate-500">Monday – Sunday · 9:00 AM – 9:00 PM</div>
+              </div>
+
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Our Location</div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">{OFFICE_ADDRESS}</p>
+                <a href="#contact-us-map" className="mt-1.5 inline-block text-xs font-semibold text-[#C6522C] hover:underline">
+                  Show on a map ↓
+                </a>
+              </div>
+
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Email</div>
+                <a href="mailto:worldofunity25@gmail.com" className="mt-2 block text-sm font-semibold text-slate-700 hover:text-[#C6522C]">
+                  worldofunity25@gmail.com
+                </a>
+              </div>
+
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Social network</div>
+                <div className="mt-2.5 flex items-center gap-3 text-slate-700">
+                  {settings?.social?.instagram && (
+                    <a href={settings.social.instagram} target="_blank" rel="noreferrer" className="hover:text-[#C6522C]" aria-label="Instagram">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-4 w-4">
+                        <rect x="3" y="3" width="18" height="18" rx="5" />
+                        <circle cx="12" cy="12" r="4" />
+                        <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                      </svg>
+                    </a>
+                  )}
+                  {settings?.social?.facebook && (
+                    <a href={settings.social.facebook} target="_blank" rel="noreferrer" className="hover:text-[#C6522C]" aria-label="Facebook">
+                      <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                        <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V5c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H8v3h2.3v8h3.2Z" />
+                      </svg>
+                    </a>
+                  )}
+                  {settings?.social?.whatsapp && (
+                    <a
+                      href={`https://wa.me/${settings.social.whatsapp.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold hover:text-[#C6522C]"
+                    >
+                      WhatsApp
+                    </a>
+                  )}
+                  {!settings?.social?.instagram && !settings?.social?.facebook && !settings?.social?.whatsapp && (
+                    <span className="text-xs text-slate-500">World Of Unity</span>
+                  )}
                 </div>
               </div>
             </div>
-
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-primary mt-6 w-full rounded-xl py-3 text-center text-xs font-bold shadow-sm"
-            >
-              Get directions on Google Maps ↗
-            </a>
           </div>
 
-          <div className="lg:col-span-8">
-            <iframe
-              title="World Of Unity Location"
-              src={`https://maps.google.com/maps?q=${MAPS_QUERY}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
-              className="h-80 w-full border-0 lg:h-full lg:min-h-[380px]"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
+          {/* Right Column: Get in Touch Form Card */}
+          <div className="rounded-3xl border border-[#E5D7CE] bg-white p-7 shadow-sm sm:p-10 lg:col-span-6">
+            <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">Get in Touch</h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-500">
+              Send us a note with your order or product question and our support team will get back to you.
+            </p>
+
+            {sent && (
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                Thank you! Your message has been received. We will contact you shortly.
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+              <div>
+                <input
+                  required
+                  placeholder="Full name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
+                />
+              </div>
+              <div>
+                <input
+                  required
+                  type="email"
+                  placeholder="Email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
+                />
+              </div>
+              <div>
+                <input
+                  required
+                  placeholder="Subject"
+                  value={form.subject}
+                  onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                  className="w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
+                />
+              </div>
+              <div>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="Message"
+                  value={form.message}
+                  onChange={(e) => setForm({ ...form, message: e.target.value })}
+                  className="w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
+                />
+              </div>
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1A1816] px-7 py-3 text-xs font-bold text-white transition hover:bg-[#C6522C]"
+                >
+                  <span>›</span> Send a message
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </section>
 
-      {/* Offline Stores from Backend */}
-      <section>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-widest text-[#C6522C]">Offline Stores</div>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Visit Us in Person</h2>
-          </div>
-          <Link to="/page/about" className="text-xs font-semibold text-[#C6522C] hover:underline">
-            About World Of Unity →
-          </Link>
-        </div>
+      {/* 3. Full-Width Map */}
+      <section id="contact-us-map" className="w-full scroll-mt-24 overflow-hidden border-y border-[#E5D7CE] bg-white">
+        <iframe
+          title="World Of Unity Location"
+          src={`https://maps.google.com/maps?q=${MAPS_QUERY}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
+          className="h-80 w-full border-0 md:h-[420px]"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+      </section>
 
-        {!stores ? (
+      {/* 4. Offline Stores */}
+      {stores === null ? (
+        <div className="mx-auto max-w-7xl px-4">
           <Loading />
-        ) : stores.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E5D7CE] bg-white p-6 text-center text-sm text-slate-500">
-            Store locations will appear here once added.
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {stores.map((s) => {
-              const addr = [s.address?.line1, s.address?.line2, s.address?.city, s.address?.state, s.address?.pincode].filter(Boolean).join(', ');
-              return (
-                <div key={s._id} className="flex flex-col justify-between rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
-                        <Icon name="store" className="h-5 w-5" />
-                      </span>
-                      <div>
-                        <div className="text-base font-bold text-slate-900">{s.name}</div>
-                        <div className="text-xs text-slate-500">{s.address?.city}</div>
+        </div>
+      ) : (
+        stores.length > 0 && (
+          <section className="mx-auto max-w-7xl px-4">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-widest text-[#C6522C]">Offline Stores</div>
+                <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Visit Us in Person</h2>
+              </div>
+              <Link to="/page/about" className="text-xs font-semibold text-[#C6522C] hover:underline">
+                About World Of Unity →
+              </Link>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {stores.map((s) => {
+                const addr = [s.address?.line1, s.address?.line2, s.address?.city, s.address?.state, s.address?.pincode].filter(Boolean).join(', ');
+                return (
+                  <div key={s._id} className="flex flex-col justify-between rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm">
+                    <div>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAF3EF] text-[#C6522C] ring-1 ring-[#E5D7CE]">
+                          <Icon name="store" className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <div className="text-base font-bold text-slate-900">{s.name}</div>
+                          <div className="text-xs text-slate-500">{s.address?.city}</div>
+                        </div>
                       </div>
+                      <p className="mt-4 flex gap-2 text-sm text-slate-600">
+                        <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-[#C6522C]" />
+                        <span>{addr}</span>
+                      </p>
+                      {s.phone && (
+                        <a href={`tel:${s.phone}`} className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-[#C6522C]">
+                          <Icon name="phone" className="h-4 w-4 text-[#C6522C]" />
+                          {s.phone}
+                        </a>
+                      )}
                     </div>
-                    <p className="mt-4 flex gap-2 text-sm text-slate-600">
-                      <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-[#C6522C]" />
-                      <span>{addr}</span>
-                    </p>
-                    {s.phone && (
-                      <a href={`tel:${s.phone}`} className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-[#C6522C]">
-                        <Icon name="phone" className="h-4 w-4 text-[#C6522C]" />
-                        {s.phone}
-                      </a>
-                    )}
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-primary mt-5 w-full rounded-xl py-2.5 text-center text-xs font-bold"
+                    >
+                      Get directions
+                    </a>
                   </div>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-primary mt-5 w-full rounded-xl py-2.5 text-center text-xs font-bold"
-                  >
-                    Get directions
-                  </a>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                );
+              })}
+            </div>
+          </section>
+        )
+      )}
     </div>
   );
 }

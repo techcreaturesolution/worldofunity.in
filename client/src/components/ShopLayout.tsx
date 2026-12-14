@@ -73,7 +73,7 @@ export default function ShopLayout() {
   const close = () => (setDrawer(false), setMega(null));
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF3EF] pb-16 md:pb-0">
+    <div className="flex min-h-screen flex-col bg-white pb-16 md:pb-0">
       <header
         ref={headerRef}
         className={`sticky top-0 z-40 border-b border-[#E5D7CE] bg-[#FAF3EF] transition-transform duration-300 ease-out ${navVisible || searchOpen ? 'translate-y-0' : '-translate-y-full'} ${scrolled && (navVisible || searchOpen) ? 'shadow-soft' : ''}`}

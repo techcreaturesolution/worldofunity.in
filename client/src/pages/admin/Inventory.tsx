@@ -71,14 +71,76 @@ export function Stock() {
           Export CSV
         </button>
       </PageTitle>
-      <div className="animate-fade-up mb-3 flex flex-wrap items-center gap-2" style={{ animationDelay: '110ms' }}>
-        <LocationPicker value={loc} onChange={(v) => (setLoc(v), setPage(1))} locations={locations} />
-        <input className="input max-w-xs" placeholder="Search name, SKU, barcode" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={low} onChange={(e) => setParams(e.target.checked ? { low: '1' } : {})} /> Low stock only
-        </label>
-        {data && <span className="ml-auto text-sm text-slate-500">Stock value at cost: {inr(data.stockValue)}</span>}
+
+      {data && (
+        <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_280px]">
+          <div className="animate-fade-up grid gap-4 rounded-3xl bg-white p-5 ring-1 ring-slate-200/70 sm:grid-cols-3" style={staggerStyle(0, 100)}>
+            <div className="py-1 sm:pr-3">
+              <div className="text-xs font-medium text-slate-500">Total SKUs</div>
+              <div className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{data.total}</div>
+              <div className="mt-1.5 text-xs font-medium text-slate-400">Tracked at selected store</div>
+            </div>
+            <div className="border-t border-slate-300/70 py-1 pt-3 sm:border-l sm:border-t-0 sm:px-4 sm:pt-1">
+              <div className="text-xs font-medium text-slate-500">Units on page</div>
+              <div className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                {data.items.reduce((s, r) => s + r.qty, 0)}
+              </div>
+              <div className="mt-1.5 text-xs font-semibold text-emerald-700">Available inventory</div>
+            </div>
+            <div className="border-t border-slate-300/70 py-1 pt-3 sm:border-l sm:border-t-0 sm:px-4 sm:pt-1">
+              <div className="text-xs font-medium text-slate-500">Low-stock SKUs</div>
+              <div className="mt-1 text-2xl font-extrabold tracking-tight text-amber-600 sm:text-3xl">
+                {data.items.filter((r) => r.qty <= r.lowStockAt).length}
+              </div>
+              <div className="mt-1.5 text-xs font-medium text-slate-400">At or below alert level</div>
+            </div>
+          </div>
+
+          <div className="animate-fade-up flex flex-col justify-between rounded-3xl bg-[#C6522C] p-5 text-white shadow-sm" style={staggerStyle(1, 120)}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-white/75">Inventory Value</div>
+                <div className="mt-0.5 text-sm font-semibold text-white/95">Stock value at cost</div>
+              </div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-sm font-bold">₹</span>
+            </div>
+            <div className="my-2 text-3xl font-extrabold tracking-tight">{inr(data.stockValue)}</div>
+            <div className="text-xs text-white/85">Across active SKUs in location</div>
+          </div>
+        </div>
+      )}
+
+      <div className="card animate-fade-up mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5" style={{ animationDelay: '110ms' }}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <LocationPicker value={loc} onChange={(v) => (setLoc(v), setPage(1))} locations={locations} />
+          <div className="relative w-64">
+            <input
+              className="input pl-9"
+              placeholder="Search name, SKU, barcode"
+              value={q}
+              onChange={(e) => (setQ(e.target.value), setPage(1))}
+            />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </div>
+          <label
+            className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              low ? 'border-[#C6522C] bg-[#FAF3EF] text-[#C6522C]' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+            }`}
+          >
+            <input type="checkbox" checked={low} onChange={(e) => setParams(e.target.checked ? { low: '1' } : {})} />
+            <span>Low stock only</span>
+          </label>
+        </div>
+        {data && (
+          <span className="rounded-full bg-[#FAF3EF] px-3 py-1 text-xs font-semibold text-[#C6522C] ring-1 ring-[#E5D7CE]">
+            {data.total} {data.total === 1 ? 'SKU' : 'SKUs'}
+          </span>
+        )}
       </div>
+
       {!data ? (
         <Loading />
       ) : (
@@ -92,62 +154,114 @@ export function Stock() {
                 <th>Price</th>
                 <th>Qty</th>
                 <th>Alert at</th>
-                <th></th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
-              {data.items.map((r, i) => (
-                <tr key={r.sku} className="animate-fade-up" style={staggerStyle(i, 150)}>
-                  <td>
-                    <div className="animate-fade-up font-medium text-slate-900" style={staggerStyle(i, 180)}>{r.name}</div>
-                    <div className="text-xs text-slate-500">{Object.entries(r.options || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</div>
-                  </td>
-                  <td>{r.sku}</td>
-                  <td className="text-xs">{r.barcode}</td>
-                  <td>{inr(r.price)}</td>
-                  <td>
-                    <span className={`animate-fade-up inline-block ${r.qty <= r.lowStockAt ? 'font-bold text-amber-600' : ''}`} style={staggerStyle(i, 180)}>{r.qty}</span>
-                  </td>
-                  <td>{r.lowStockAt}</td>
-                  <td>
-                    <button className="link" onClick={() => setEdit({ row: r, mode: 'add', qty: 0, lowStockAt: r.lowStockAt, reason: 'purchase', note: '' })}>
-                      Adjust
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {data.items.map((r, i) => {
+                const isOut = r.qty <= 0;
+                const isLow = r.qty <= r.lowStockAt;
+                return (
+                  <tr key={r.sku} className="animate-fade-up" style={staggerStyle(i, 150)}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        {r.image ? (
+                          <img src={r.image} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-400">
+                            IMG
+                          </div>
+                        )}
+                        <div>
+                          <div className="font-semibold text-slate-900">{r.name}</div>
+                          <div className="text-xs text-slate-400">{Object.entries(r.options || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">{r.sku}</span>
+                    </td>
+                    <td className="font-mono text-xs text-slate-500">{r.barcode || '—'}</td>
+                    <td className="font-semibold text-slate-900">{inr(r.price)}</td>
+                    <td>
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          isOut ? 'bg-red-50 text-red-600' : isLow ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {r.qty}
+                      </span>
+                    </td>
+                    <td className="text-xs font-medium text-slate-500">{r.lowStockAt}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        onClick={() => setEdit({ row: r, mode: 'add', qty: 0, lowStockAt: r.lowStockAt, reason: 'purchase', note: '' })}
+                      >
+                        Adjust
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          {!data.items.length && <Empty>No SKUs.</Empty>}
+          {!data.items.length && <Empty>No SKUs found.</Empty>}
         </div>
       )}
       {data && <Pager page={page} pages={data.pages} onPage={setPage} />}
+
       <Modal title={`Adjust ${edit?.row.sku}`} open={Boolean(edit)} onClose={() => setEdit(null)}>
         {edit && (
-          <div className="space-y-3">
-            <div className="text-sm">
-              Current: <b>{edit.row.qty}</b>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-xl border border-[#E5D7CE] bg-[#FAF3EF] px-4 py-3 text-sm">
+              <div>
+                <div className="font-bold text-slate-900">{edit.row.name}</div>
+                <div className="text-xs text-slate-500">{edit.row.sku}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-[11px] font-semibold uppercase text-slate-400">Current</div>
+                <div className="text-lg font-extrabold text-[#C6522C]">{edit.row.qty}</div>
+              </div>
             </div>
-            <div className="flex gap-2">
+
+            <div className="grid grid-cols-3 gap-2">
               {(['add', 'remove', 'set'] as const).map((m) => (
-                <button key={m} className={m === edit.mode ? 'btn-dark btn-sm' : 'btn-outline btn-sm'} onClick={() => setEdit({ ...edit, mode: m, reason: m === 'add' ? 'purchase' : 'adjustment' })}>
+                <button
+                  key={m}
+                  type="button"
+                  className={`rounded-xl py-2 text-xs font-bold transition ${
+                    m === edit.mode ? 'bg-[#C6522C] text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:border-[#C6522C]'
+                  }`}
+                  onClick={() => setEdit({ ...edit, mode: m, reason: m === 'add' ? 'purchase' : 'adjustment' })}
+                >
                   {m === 'add' ? 'Stock in' : m === 'remove' ? 'Stock out' : 'Set count'}
                 </button>
               ))}
             </div>
-            <Field label="Quantity">
-              <input className="input" type="number" min={0} value={edit.qty} onChange={(e) => setEdit({ ...edit, qty: Number(e.target.value) })} />
-            </Field>
-            <Field label="Low-stock alert at">
-              <input className="input" type="number" min={0} value={edit.lowStockAt} onChange={(e) => setEdit({ ...edit, lowStockAt: Number(e.target.value) })} />
-            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Quantity">
+                <input className="input" type="number" min={0} value={edit.qty} onChange={(e) => setEdit({ ...edit, qty: Number(e.target.value) })} />
+              </Field>
+              <Field label="Low-stock alert at">
+                <input className="input" type="number" min={0} value={edit.lowStockAt} onChange={(e) => setEdit({ ...edit, lowStockAt: Number(e.target.value) })} />
+              </Field>
+            </div>
+
             <Field label="Note (supplier bill no, reason)">
-              <input className="input" value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
+              <input className="input" placeholder="e.g. Purchase invoice #104" value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
             </Field>
             {error && <Alert>{error}</Alert>}
-            <button className="btn-primary" onClick={save}>
-              Save
-            </button>
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3">
+              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn-primary px-6" onClick={save}>
+                Save
+              </button>
+            </div>
           </div>
         )}
       </Modal>
