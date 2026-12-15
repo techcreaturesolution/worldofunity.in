@@ -1,3 +1,4 @@
+import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
@@ -8,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
+import { invalidateCache } from './utils/cache.js';
 import { requireAuth, requireCustomer, requireStaff } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { uploadRoot } from './middleware/upload.js';
@@ -26,6 +28,7 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', env.trustProxy);
   app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
+  app.use(compression());
   const allowedOrigins = new Set([...env.clientOrigins, 'http://localhost:5173']);
   app.use(
     cors({
@@ -57,11 +60,19 @@ export function createApp() {
   api.use('/shop', catalogRoutes);
   api.use('/account', requireAuth, requireCustomer, accountRoutes);
   api.use('/orders', requireAuth, requireCustomer, orderRoutes);
-  api.use('/admin/catalog', requireAuth, requireStaff, adminCatalogRoutes);
+  const invalidateShopOnWrite = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.on('finish', () => {
+        if (res.statusCode < 400) invalidateCache('shop:');
+      });
+    }
+    next();
+  };
+  api.use('/admin/catalog', requireAuth, requireStaff, invalidateShopOnWrite, adminCatalogRoutes);
   api.use('/admin/orders', requireAuth, requireStaff, adminOrderRoutes);
-  api.use('/admin/inventory', requireAuth, requireStaff, adminInventoryRoutes);
+  api.use('/admin/inventory', requireAuth, requireStaff, invalidateShopOnWrite, adminInventoryRoutes);
   api.use('/admin/pos', requireAuth, requireStaff, posRoutes);
-  api.use('/admin', requireAuth, requireStaff, adminMiscRoutes);
+  api.use('/admin', requireAuth, requireStaff, invalidateShopOnWrite, adminMiscRoutes);
   api.use(notFound);
   app.use('/api', api);
 

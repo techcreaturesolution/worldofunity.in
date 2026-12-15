@@ -170,11 +170,13 @@ export default function Home() {
   const subSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    api.get('/shop/products?featured=1&limit=8').then((r) => setFeatured(r.data.items));
-    api.get('/shop/products?sort=popular&limit=10').then((r) => setPopular(r.data.items));
-    api.get('/shop/products?sort=newest&limit=10').then((r) => setNewest(r.data.items));
-    api.get('/shop/brands').then((r) => setBrands(r.data.brands));
-    api.get('/shop/offers').then((r) => setOffers(r.data.offers));
+    api.get('/shop/home').then((r) => {
+      setFeatured(r.data.featured);
+      setPopular(r.data.popular);
+      setNewest(r.data.newest);
+      setBrands(r.data.brands);
+      setOffers(r.data.offers);
+    });
   }, []);
   const banners = settings?.banners?.length ? settings.banners : [{ image: '', title: settings?.storeName || 'World of Unity', subtitle: settings?.tagline || '', link: '/search' }];
   const roots = categories.filter((c) => !c.parent);

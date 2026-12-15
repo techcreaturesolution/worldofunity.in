@@ -15,28 +15,33 @@ import { buildQuote } from '../services/pricing.js';
 import { serviceability } from '../services/shiprocket.js';
 import { onlineLocation, optionalOnlineLocation } from '../services/stock.js';
 import { HttpError } from '../utils/httpError.js';
+import { cached } from '../utils/cache.js';
 import { escapeRegex } from '../utils/money.js';
 
 const r = Router();
 
 r.get('/settings', async (_req, res) => {
-  const s = await getSettings();
-  res.json({
-    storeName: s.storeName,
-    tagline: s.tagline,
-    email: s.email,
-    phone: s.phone,
-    address: s.address,
-    logo: s.logo,
-    banners: s.banners,
-    shipping: s.shipping,
-    cod: { enabled: s.cod?.enabled, charge: s.cod?.charge, maxOrder: s.cod?.maxOrder, minOrder: s.cod?.minOrder },
-    razorpay: { enabled: s.razorpayEnabled && (razorpayLive() || env.demoMode), keyId: env.razorpay.keyId, demo: !razorpayLive() },
-    courierDemo: !shiprocketLive(),
-    returnWindowDays: s.returnWindowDays,
-    policies: s.policies,
-    social: s.social,
+  const data = await cached('shop:settings', 120_000, async () => {
+    const s = await getSettings();
+    return {
+      storeName: s.storeName,
+      tagline: s.tagline,
+      email: s.email,
+      phone: s.phone,
+      address: s.address,
+      logo: s.logo,
+      banners: s.banners,
+      shipping: s.shipping,
+      cod: { enabled: s.cod?.enabled, charge: s.cod?.charge, maxOrder: s.cod?.maxOrder, minOrder: s.cod?.minOrder },
+      razorpay: { enabled: s.razorpayEnabled && (razorpayLive() || env.demoMode), keyId: env.razorpay.keyId, demo: !razorpayLive() },
+      courierDemo: !shiprocketLive(),
+      returnWindowDays: s.returnWindowDays,
+      policies: s.policies,
+      social: s.social,
+    };
   });
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  res.json(data);
 });
 
 /** Active category ids under (and including) a category. */
@@ -53,25 +58,86 @@ export async function descendantIds(rootId: Types.ObjectId | string): Promise<Ty
 }
 
 r.get('/categories', async (_req, res) => {
-  const cats = await Category.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean();
-  const counts = await Product.aggregate([{ $match: { isActive: true, onlineVisible: true } }, { $group: { _id: '$category', n: { $sum: 1 } } }]);
-  const byId = new Map(counts.map((c) => [String(c._id), c.n]));
-  res.json({ categories: cats.map((c) => ({ ...c, productCount: byId.get(String(c._id)) || 0 })) });
+  const data = await cached('shop:categories', 120_000, async () => {
+    const [cats, counts] = await Promise.all([
+      Category.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
+      Product.aggregate([{ $match: { isActive: true, onlineVisible: true } }, { $group: { _id: '$category', n: { $sum: 1 } } }]),
+    ]);
+    const byId = new Map(counts.map((c) => [String(c._id), c.n]));
+    return { categories: cats.map((c) => ({ ...c, productCount: byId.get(String(c._id)) || 0 })) };
+  });
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  res.json(data);
 });
 
 r.get('/stores', async (_req, res) => {
-  res.json({ stores: await Location.find({ type: 'store', isActive: true }, 'name code phone address').sort({ name: 1 }).lean() });
+  const data = await cached('shop:stores', 120_000, async () => ({
+    stores: await Location.find({ type: 'store', isActive: true }, 'name code phone address').sort({ name: 1 }).lean(),
+  }));
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  res.json(data);
 });
 
 /** Active website coupons for the offers strip (codes are public by design). */
 r.get('/offers', async (_req, res) => {
-  const now = new Date();
-  const items = await Coupon.find({ isActive: true, channels: 'online', $and: [{ $or: [{ startsAt: null }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] }] }, 'code description type value maxDiscount minOrder firstOrderOnly usageLimit usedCount').sort({ createdAt: -1 }).limit(10).lean();
-  res.json({ offers: items.filter((c) => !c.usageLimit || c.usedCount < c.usageLimit).map(({ usageLimit: _l, usedCount: _u, ...c }) => c) });
+  const data = await cached('shop:offers', 60_000, async () => {
+    const now = new Date();
+    const items = await Coupon.find(
+      { isActive: true, channels: 'online', $and: [{ $or: [{ startsAt: null }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] }] },
+      'code description type value maxDiscount minOrder firstOrderOnly usageLimit usedCount',
+    )
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+    return { offers: items.filter((c) => !c.usageLimit || c.usedCount < c.usageLimit).map(({ usageLimit: _l, usedCount: _u, ...c }) => c) };
+  });
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+  res.json(data);
 });
 
 r.get('/brands', async (_req, res) => {
-  res.json({ brands: await Brand.find({ isActive: true }).sort({ name: 1 }).lean() });
+  const data = await cached('shop:brands', 120_000, async () => ({
+    brands: await Brand.find({ isActive: true }).sort({ name: 1 }).lean(),
+  }));
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  res.json(data);
+});
+
+r.get('/home', async (_req, res) => {
+  const data = await cached('shop:home', 60_000, async () => {
+    const now = new Date();
+    const baseMatch = { isActive: true, onlineVisible: true };
+    const hide = '-description -seo -variants.costPrice';
+    const [featuredRaw, popularRaw, newestRaw, brands, rawOffers, loc] = await Promise.all([
+      Product.find({ ...baseMatch, isFeatured: true }).select(hide).sort({ createdAt: -1 }).limit(8).lean(),
+      Product.find(baseMatch).select(hide).sort({ soldCount: -1, createdAt: -1 }).limit(10).lean(),
+      Product.find(baseMatch).select(hide).sort({ createdAt: -1 }).limit(10).lean(),
+      Brand.find({ isActive: true }).sort({ name: 1 }).lean(),
+      Coupon.find(
+        { isActive: true, channels: 'online', $and: [{ $or: [{ startsAt: null }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] }] },
+        'code description type value maxDiscount minOrder firstOrderOnly usageLimit usedCount',
+      )
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+      optionalOnlineLocation(),
+    ]);
+    const allSkus = [...new Set([...featuredRaw, ...popularRaw, ...newestRaw].flatMap((p) => (p.variants || []).map((v) => String(v.sku || '')).filter(Boolean)))];
+    const stock = loc && allSkus.length ? await Inventory.find({ location: loc._id, sku: { $in: allSkus } }).lean() : [];
+    const qty = new Map(stock.map((s) => [s.sku, s.qty]));
+    const attachStock = <T extends { variants?: { sku?: unknown }[] }>(list: T[]) =>
+      list.map((p) => ({ ...p, inStock: (p.variants || []).some((v) => (qty.get(String(v.sku || '')) || 0) > 0) }));
+    const offers = rawOffers.filter((c) => !c.usageLimit || c.usedCount < c.usageLimit).map(({ usageLimit: _l, usedCount: _u, ...c }) => c);
+    return {
+      featured: attachStock(featuredRaw),
+      popular: attachStock(popularRaw),
+      newest: attachStock(newestRaw),
+      brands,
+      offers,
+    };
+  });
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+  res.json(data);
 });
 
 const SORTS: Record<string, Record<string, 1 | -1>> = {
@@ -99,16 +165,14 @@ r.get('/products', async (req, res) => {
     })
     .parse(req.query);
   const match: Record<string, unknown> = { isActive: true, onlineVisible: true };
-  let category = null;
-  if (q.category) {
-    category = await Category.findOne({ slug: q.category, isActive: true }).lean();
-    if (!category) throw new HttpError(404, 'Category not found');
-    match.category = { $in: await descendantIds(category._id) };
-  }
-  if (q.brand) {
-    const brands = await Brand.find({ slug: { $in: q.brand.split(',') } }, { _id: 1 }).lean();
-    match.brand = { $in: brands.map((b) => b._id) };
-  }
+  const [category, brands, optLoc] = await Promise.all([
+    q.category ? Category.findOne({ slug: q.category, isActive: true }).lean() : Promise.resolve(null),
+    q.brand ? Brand.find({ slug: { $in: q.brand.split(',') } }, { _id: 1 }).lean() : Promise.resolve(null),
+    q.inStock ? Promise.resolve(null) : optionalOnlineLocation(),
+  ]);
+  if (q.category && !category) throw new HttpError(404, 'Category not found');
+  if (category) match.category = { $in: await descendantIds(category._id) };
+  if (brands) match.brand = { $in: brands.map((b) => b._id) };
   if (q.q) {
     const rx = new RegExp(escapeRegex(q.q), 'i');
     match.$or = [{ name: rx }, { tags: rx }, { 'variants.sku': q.q.toUpperCase() }, { shortDescription: rx }];
@@ -119,8 +183,8 @@ r.get('/products', async (req, res) => {
   if (q.minPrice !== undefined) price.$gte = q.minPrice;
   if (q.maxPrice !== undefined) price.$lte = q.maxPrice;
   if (Object.keys(price).length) pipeline.push({ $match: { minPrice: price } } as PipelineStage);
-  if (q.inStock) {
-    const loc = await onlineLocation();
+  const loc = q.inStock ? await onlineLocation() : optLoc;
+  if (q.inStock && loc) {
     pipeline.push({ $lookup: { from: 'inventories', let: { skus: '$variants.sku' }, pipeline: [{ $match: { $expr: { $and: [{ $in: ['$sku', '$$skus'] }, { $eq: ['$location', loc._id] }, { $gt: ['$qty', 0] }] } } }, { $limit: 1 }], as: 'stockHit' } }, { $match: { 'stockHit.0': { $exists: true } } });
   }
   const [result] = await Product.aggregate([
@@ -134,8 +198,7 @@ r.get('/products', async (req, res) => {
     },
   ]);
   const items = result.items as { variants: { sku: string; mrp: number; price: number }[] }[];
-  const loc = await optionalOnlineLocation();
-  const stock = loc ? await Inventory.find({ location: loc._id, sku: { $in: items.flatMap((p) => p.variants.map((v) => v.sku)) } }).lean() : [];
+  const stock = loc && items.length ? await Inventory.find({ location: loc._id, sku: { $in: items.flatMap((p) => p.variants.map((v) => v.sku)) } }).lean() : [];
   const qty = new Map(stock.map((s) => [s.sku, s.qty]));
   res.json({
     category,
@@ -150,16 +213,23 @@ r.get('/products', async (req, res) => {
 r.get('/products/:slug', async (req, res) => {
   const p = await Product.findOne({ slug: req.params.slug, isActive: true, onlineVisible: true }).populate('category', 'name slug parent').populate('brand', 'name slug').select('-variants.costPrice');
   if (!p) throw new HttpError(404, 'Product not found');
-  const loc = await optionalOnlineLocation();
-  const stock = loc ? await Inventory.find({ location: loc._id, sku: { $in: p.variants.map((v) => v.sku) } }).lean() : [];
-  const qty = new Map(stock.map((s) => [s.sku, s.qty]));
-  const reviews = await Review.find({ product: p._id, status: 'approved' }).sort({ createdAt: -1 }).limit(20).lean();
   const selectRel = 'name slug images variants.price variants.mrp ratingAvg ratingCount';
-  const sameCat = await Product.find({ category: p.category, _id: { $ne: p._id }, isActive: true, onlineVisible: true })
-    .sort({ soldCount: -1 })
-    .limit(8)
-    .select(selectRel)
-    .lean();
+  const buildCrumbs = async () => {
+    const out = [];
+    let cur = p.category as unknown as { _id: Types.ObjectId; name: string; slug: string; parent?: Types.ObjectId | null } | null;
+    while (cur) {
+      out.unshift({ name: cur.name, slug: cur.slug });
+      cur = cur.parent ? await Category.findById(cur.parent, 'name slug parent').lean() : null;
+    }
+    return out;
+  };
+  const [stock, reviews, sameCat, crumbs] = await Promise.all([
+    optionalOnlineLocation().then((loc) => (loc ? Inventory.find({ location: loc._id, sku: { $in: p.variants.map((v) => v.sku) } }).lean() : [])),
+    Review.find({ product: p._id, status: 'approved' }).sort({ createdAt: -1 }).limit(20).lean(),
+    Product.find({ category: p.category, _id: { $ne: p._id }, isActive: true, onlineVisible: true }).sort({ soldCount: -1 }).limit(8).select(selectRel).lean(),
+    buildCrumbs(),
+  ]);
+  const qty = new Map(stock.map((s) => [s.sku, s.qty]));
   let related = sameCat;
   if (related.length < 8) {
     const exclude = [p._id, ...related.map((x) => x._id)];
@@ -183,12 +253,6 @@ r.get('/products/:slug', async (req, res) => {
       related = [...related, ...more];
     }
   }
-  const crumbs = [];
-  let cur = p.category as unknown as { _id: Types.ObjectId; name: string; slug: string; parent?: Types.ObjectId | null } | null;
-  while (cur) {
-    crumbs.unshift({ name: cur.name, slug: cur.slug });
-    cur = cur.parent ? await Category.findById(cur.parent, 'name slug parent').lean() : null;
-  }
   res.json({
     product: { ...p.toJSON(), variants: p.variants.filter((v) => v.isActive).map((v) => ({ ...v.toJSON(), stock: qty.get(v.sku) || 0 })) },
     breadcrumbs: crumbs,
@@ -200,8 +264,7 @@ r.get('/products/:slug', async (req, res) => {
 r.get('/pincode/:pin', async (req, res) => {
   const pin = String(req.params.pin);
   if (!/^[1-9]\d{5}$/.test(pin)) throw new HttpError(400, 'Enter a valid 6-digit pincode');
-  const loc = await onlineLocation();
-  const s = await getSettings();
+  const [loc, s] = await Promise.all([onlineLocation(), getSettings()]);
   const r2 = await serviceability(loc.address?.pincode || '380001', pin, Number(req.query.weight) || 0.5, true);
   const fastest = [...r2.couriers].sort((a, b) => a.estimatedDays - b.estimatedDays)[0];
   res.json({ pincode: pin, serviceable: r2.serviceable, cod: r2.couriers.some((c) => c.cod) && Boolean(s.cod?.enabled), estimatedDays: fastest?.estimatedDays || null, etd: fastest?.etd || '' });
