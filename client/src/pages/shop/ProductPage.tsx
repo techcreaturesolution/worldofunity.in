@@ -7,6 +7,7 @@ import { api, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
 import { date, imgUrl, inr, off } from '../../lib/format';
+import { getCachedOffers, getInitialOffers, type ShopOffer } from '../../lib/shopCache';
 import type { Product, Variant } from '../../lib/types';
 
 interface Review {
@@ -36,9 +37,15 @@ export default function ProductPage() {
   const [review, setReview] = useState({ rating: 5, title: '', comment: '' });
   const [showReviews, setShowReviews] = useState(true);
   const buyingRef = useRef(false);
-  const [offers, setOffers] = useState<{ code: string; description: string }[]>([]);
+  const [offers, setOffers] = useState<ShopOffer[]>(getInitialOffers);
   useEffect(() => {
-    api.get('/shop/offers').then((r) => setOffers(r.data.offers));
+    let live = true;
+    getCachedOffers()
+      .then((list) => live && setOffers(list))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
 
   useEffect(() => {

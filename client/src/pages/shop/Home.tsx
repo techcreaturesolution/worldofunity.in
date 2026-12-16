@@ -6,6 +6,7 @@ import { Loading } from '../../components/ui';
 import { api } from '../../lib/api';
 import { imgUrl, inr } from '../../lib/format';
 import { useShop } from '../../lib/settings';
+import { HOME_CACHE_KEY, seedHomeMeta } from '../../lib/shopCache';
 import type { Brand, Category, Product } from '../../lib/types';
 
 interface Offer {
@@ -157,8 +158,6 @@ function CategoryStyleRail({ cat, allCategories, isFirst }: { cat: Category; all
   );
 }
 
-const HOME_CACHE_KEY = 'wou_home_cache';
-
 interface HomeCache {
   featured: Product[] | null;
   popular: Product[] | null;
@@ -213,6 +212,7 @@ export default function Home() {
       setNewest(next.newest);
       setBrands(next.brands);
       setOffers(next.offers);
+      seedHomeMeta(next.offers, next.brands);
       try {
         localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(next));
       } catch {

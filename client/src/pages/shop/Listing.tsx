@@ -6,49 +6,68 @@ import { Empty, Loading, Pager } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { imgUrl } from '../../lib/format';
 import { useShop } from '../../lib/settings';
-import type { Brand, Category, Product } from '../../lib/types';
-
-interface Result {
-  category: Category | null;
-  items: Product[];
-  total: number;
-  page: number;
-  pages: number;
-  priceRange: { min: number; max: number };
-}
+import { getCachedBrands, getInitialBrands, getListingCache, setListingCache, type ListingResult } from '../../lib/shopCache';
+import type { Brand } from '../../lib/types';
 
 export default function Listing() {
   const { slug } = useParams();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const { categories } = useShop();
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [data, setData] = useState<Result | null>(null);
-  const [error, setError] = useState('');
+  const [brands, setBrands] = useState<Brand[]>(getInitialBrands);
+  const query = params.toString();
+  const activeSub = params.get('sub') || '';
+  const requestKey = `${slug || ''}?${query}`;
+  const [result, setResult] = useState<{ key: string; data: ListingResult } | null>(() => {
+    const hit = getListingCache(requestKey);
+    return hit ? { key: requestKey, data: hit } : null;
+  });
+  const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
   const [min, setMin] = useState(params.get('minPrice') || '');
   const [max, setMax] = useState(params.get('maxPrice') || '');
   const [filters, setFilters] = useState(false);
 
   useEffect(() => {
-    api.get('/shop/brands').then((r) => setBrands(r.data.brands));
+    let live = true;
+    getCachedBrands()
+      .then((list) => live && setBrands(list))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
 
-  const query = params.toString();
-  const activeSub = params.get('sub') || '';
   useEffect(() => {
+    const cached = getListingCache(requestKey);
     const qs = new URLSearchParams(query);
     const catSlug = qs.get('sub') || slug;
     qs.delete('sub');
     if (catSlug) qs.set('category', catSlug);
     let live = true;
-    api
-      .get(`/shop/products?${qs}`)
-      .then((r) => live && (setData(r.data), setError('')))
-      .catch((e) => live && setError(errorMessage(e)));
+    const req = cached
+      ? Promise.resolve({ data: cached })
+      : api.get(`/shop/products?${qs}`).then((r) => {
+          setListingCache(requestKey, r.data);
+          return r;
+        });
+    req
+      .then((r) => {
+        if (!live) return;
+        setResult({ key: requestKey, data: r.data });
+        setErrorState(null);
+      })
+      .catch((e) => {
+        if (!live) return;
+        setErrorState({ key: requestKey, message: errorMessage(e) });
+      });
     return () => {
       live = false;
     };
-  }, [slug, query]);
+  }, [slug, query, requestKey]);
+
+  const data = result?.data ?? null;
+  const error = errorState?.key === requestKey ? errorState.message : '';
+  const fetching = result?.key !== requestKey && errorState?.key !== requestKey;
 
   const set = (k: string, v: string | null) => {
     const n = new URLSearchParams(params);
@@ -143,6 +162,12 @@ export default function Listing() {
             {filters ? 'Hide filters' : 'Filters'}
           </button>
           <span className="font-semibold text-slate-900">{data ? `${data.total} products` : ''}</span>
+          {fetching && data && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF3EF] px-2.5 py-0.5 text-xs font-medium text-[#C6522C]">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#C6522C]" />
+              Updating…
+            </span>
+          )}
           {activeSub && (
             <button className="chip border-[#C6522C] bg-[#C6522C]/10 text-[#C6522C]" onClick={() => set('sub', null)}>
               {children.find((c) => c.slug === activeSub)?.name || activeSub} ×
@@ -271,13 +296,13 @@ export default function Listing() {
         <section>
           {error ? (
             <Empty>{error}</Empty>
-          ) : !data ? (
+          ) : !data || (fetching && data.items.length === 0) ? (
             <Loading />
           ) : data.items.length === 0 ? (
             <Empty>No products match your filters.</Empty>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
+              <div className={`grid grid-cols-2 gap-4 transition-opacity duration-200 lg:grid-cols-3 xl:grid-cols-4 ${fetching ? 'pointer-events-none opacity-60' : 'opacity-100'}`}>
                 {data.items.map((p) => (
                   <ProductCard key={p._id} p={p} />
                 ))}
