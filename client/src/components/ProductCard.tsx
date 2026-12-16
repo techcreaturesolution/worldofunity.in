@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { inr, off } from '../lib/format';
+import { imgUrl, inr, off } from '../lib/format';
 import type { Product } from '../lib/types';
 import Icon from './Icon';
 
@@ -35,9 +35,15 @@ export default function ProductCard({ p }: { p: CardProduct }) {
   };
 
   return (
-    <Link to={`/product/${p.slug}`} className="group relative flex animate-rise flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#E5D7CE] transition duration-300 hover:-translate-y-1 hover:shadow-md hover:ring-[#C6522C]/70">
+    <Link
+      to={`/product/${p.slug}`}
+      onMouseEnter={() => {
+        void import('../pages/shop/ProductPage');
+      }}
+      className="group relative flex animate-rise flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#E5D7CE] transition duration-300 hover:-translate-y-1 hover:shadow-md hover:ring-[#C6522C]/70"
+    >
       <div className="relative aspect-[3/4] overflow-hidden bg-[#F4EFEA]">
-        {p.images?.[0] ? <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" loading="lazy" /> : null}
+        {p.images?.[0] ? <img src={imgUrl(p.images[0], 600)} alt={p.name} className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" /> : null}
         {discount > 0 && <span className="absolute left-3 top-3 rounded-full bg-[#C6522C] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm">−{discount}%</span>}
         <button
           onClick={toggleWish}

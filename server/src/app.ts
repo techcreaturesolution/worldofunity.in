@@ -63,7 +63,10 @@ export function createApp() {
   const invalidateShopOnWrite = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.on('finish', () => {
-        if (res.statusCode < 400) invalidateCache('shop:');
+        if (res.statusCode < 400) {
+          invalidateCache('shop:');
+          invalidateCache('auth:role:');
+        }
       });
     }
     next();

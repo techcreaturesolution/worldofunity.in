@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Empty } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useCart } from '../../lib/cart';
-import { inr } from '../../lib/format';
+import { imgUrl, inr } from '../../lib/format';
 import type { Quote } from '../../lib/types';
 
 export default function Cart() {
@@ -59,7 +59,7 @@ export default function Cart() {
             return (
               <div key={i.sku} className="flex gap-4 p-5">
                 <Link to={`/product/${i.slug}`} className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  {i.image && <img src={i.image} alt={i.name} className="h-full w-full object-cover" />}
+                  {i.image && <img src={imgUrl(i.image, 240)} alt={i.name} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
                 </Link>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">

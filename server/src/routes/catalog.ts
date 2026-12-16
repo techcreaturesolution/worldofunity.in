@@ -46,7 +46,7 @@ r.get('/settings', async (_req, res) => {
 
 /** Active category ids under (and including) a category. */
 export async function descendantIds(rootId: Types.ObjectId | string): Promise<Types.ObjectId[]> {
-  const all = await Category.find({ isActive: true }, { _id: 1, parent: 1 }).lean();
+  const all = await cached('shop:catTree', 120_000, () => Category.find({ isActive: true }, { _id: 1, parent: 1 }).lean());
   const out: Types.ObjectId[] = [];
   const walk = (id: string) => {
     const hit = all.find((c) => String(c._id) === id);

@@ -4,7 +4,7 @@ import { Alert, Badge, Empty, Field, Loading, Modal } from '../../components/ui'
 import { api, downloadFile, errorMessage, TOKEN_KEY } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
-import { date, dateTime, INDIAN_STATES, inr, label, off } from '../../lib/format';
+import { date, dateTime, imgUrl, INDIAN_STATES, inr, label, off } from '../../lib/format';
 import type { Address, Order, Product } from '../../lib/types';
 import { payOrder } from '../../lib/payOrder';
 
@@ -101,7 +101,7 @@ export function MyOrders() {
           <div className="flex -space-x-3">
             {o.items.slice(0, 3).map((i, k) => (
               <div key={k} className="h-14 w-14 overflow-hidden rounded-xl border-2 border-white bg-[#FAF3EF] shadow-sm">
-                {i.image && <img src={i.image} alt="" className="h-full w-full object-cover object-top" />}
+                {i.image && <img src={imgUrl(i.image, 160)} alt="" className="h-full w-full object-cover object-top" loading="lazy" decoding="async" />}
               </div>
             ))}
           </div>
@@ -290,7 +290,7 @@ export function MyOrder() {
           {o.items.map((i) => (
             <div key={i.sku} className="flex items-center gap-4 p-4 sm:px-5">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                {i.image && <img src={i.image} alt={i.name} className="h-full w-full object-cover" />}
+                {i.image && <img src={imgUrl(i.image, 200)} alt={i.name} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-bold text-slate-900">{i.name}</div>
@@ -586,7 +586,7 @@ export function Wishlist() {
             return (
               <div key={p._id} className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5D7CE] bg-white shadow-sm transition hover:border-[#C6522C] hover:shadow-md">
                 <Link to={`/product/${p.slug}`} className="relative aspect-[3/4] overflow-hidden bg-[#F4EFEA]">
-                  {p.images?.[0] && <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" />}
+                  {p.images?.[0] && <img src={imgUrl(p.images[0], 600)} alt={p.name} className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />}
                   {discount > 0 && <span className="absolute left-3 top-3 rounded-full bg-[#C6522C] px-2.5 py-0.5 text-[11px] font-bold text-white">−{discount}%</span>}
                   <button
                     type="button"

@@ -6,7 +6,7 @@ import { Alert, Loading, Stars } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
-import { date, inr, off } from '../../lib/format';
+import { date, imgUrl, inr, off } from '../../lib/format';
 import type { Product, Variant } from '../../lib/types';
 
 interface Review {
@@ -122,7 +122,7 @@ export default function ProductPage() {
         <div>
           <div className="md:sticky md:top-24">
             <div className="relative aspect-square overflow-hidden bg-white ring-1 ring-slate-200/70">
-              {p.images[img] && <img src={p.images[img]} alt={p.name} className="h-full w-full object-cover" />}
+              {p.images[img] && <img src={imgUrl(p.images[img], 1000)} alt={p.name} className="h-full w-full object-cover" decoding="async" />}
               {p.images.length > 1 && (
                 <>
                   <button
@@ -155,7 +155,7 @@ export default function ProductPage() {
                       i === img ? 'border-[#C6522C] ring-2 ring-[#C6522C]/20' : 'border-slate-200 opacity-75 hover:opacity-100'
                     }`}
                   >
-                    <img src={src} alt={`${p.name} ${i + 1}`} className="h-full w-full object-cover" />
+                    <img src={imgUrl(src, 200)} alt={`${p.name} ${i + 1}`} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   </button>
                 ))}
               </div>

@@ -4,6 +4,7 @@ import Icon from '../../components/Icon';
 import ProductCard from '../../components/ProductCard';
 import { Empty, Loading, Pager } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
+import { imgUrl } from '../../lib/format';
 import { useShop } from '../../lib/settings';
 import type { Brand, Category, Product } from '../../lib/types';
 
@@ -122,7 +123,7 @@ export default function Listing() {
                 >
                   <div className={`aspect-square w-full overflow-hidden rounded-xl ${selected ? 'ring-1 ring-white/40' : 'bg-[#FAF3EF]'}`}>
                     {c.image ? (
-                      <img src={c.image} alt={c.name} className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105" />
+                      <img src={imgUrl(c.image, 400)} alt={c.name} className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105" loading="lazy" decoding="async" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
                         <Icon name="grid" className={`h-7 w-7 ${selected ? 'text-white' : 'text-[#C6522C]'}`} />

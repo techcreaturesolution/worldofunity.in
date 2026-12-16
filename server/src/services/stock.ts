@@ -3,6 +3,7 @@ import type { StockReason } from '../models/constants.js';
 import { Inventory, StockMovement } from '../models/Inventory.js';
 import { Location } from '../models/Location.js';
 import { HttpError } from '../utils/httpError.js';
+import { cached } from '../utils/cache.js';
 
 export interface StockLine {
   product: Types.ObjectId | string;
@@ -57,7 +58,11 @@ export async function setStock(locationId: Types.ObjectId | string, line: StockL
 }
 
 export async function optionalOnlineLocation() {
-  return (await Location.findOne({ fulfilsOnline: true, isActive: true })) ?? (await Location.findOne({ type: 'warehouse', isActive: true })) ?? (await Location.findOne({ isActive: true }));
+  return cached('shop:onlineLocation', 120_000, async () =>
+    (await Location.findOne({ fulfilsOnline: true, isActive: true }).lean()) ??
+    (await Location.findOne({ type: 'warehouse', isActive: true }).lean()) ??
+    (await Location.findOne({ isActive: true }).lean()),
+  );
 }
 
 export async function onlineLocation() {

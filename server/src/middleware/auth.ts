@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { ALL_PERMISSIONS, type Permission } from '../models/constants.js';
 import { Role } from '../models/Role.js';
 import { User, type UserDoc } from '../models/User.js';
+import { cached } from '../utils/cache.js';
 import { HttpError } from '../utils/httpError.js';
 
 const passwordVersion = (user: Pick<UserDoc, 'passwordChangedAt'>): number => user.passwordChangedAt?.getTime() || 0;
@@ -16,8 +17,10 @@ export async function permissionsOf(user: UserDoc): Promise<Permission[]> {
   if (user.kind !== 'staff') return [];
   if (user.isOwner) return ALL_PERMISSIONS;
   if (!user.role) return [];
-  const role = await Role.findById(user.role).lean();
-  return (role?.permissions || []) as Permission[];
+  return cached(`auth:role:${String(user.role)}`, 120_000, async () => {
+    const role = await Role.findById(user.role, 'permissions').lean();
+    return (role?.permissions || []) as Permission[];
+  });
 }
 
 async function resolve(req: Request): Promise<UserDoc | null> {

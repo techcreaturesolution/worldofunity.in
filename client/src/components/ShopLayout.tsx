@@ -8,7 +8,7 @@ import Icon from './Icon';
 export function Logo({ light = false }: { light?: boolean }) {
   const { settings } = useShop();
   const src = settings?.logo || '/logo-png.webp';
-  return <img src={src} alt={settings?.storeName || 'World of Unity'} className={`h-11 w-auto object-contain ${light ? 'brightness-0 invert' : ''}`} />;
+  return <img src={src} alt={settings?.storeName || 'World of Unity'} className={`h-11 w-auto object-contain ${light ? 'brightness-0 invert' : ''}`} decoding="async" />;
 }
 
 export default function ShopLayout() {

@@ -5,6 +5,13 @@ export const today = () => new Date(Date.now() - new Date().getTimezoneOffset() 
 export const label = (s: string | undefined) => (s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 export const off = (mrp: number, price: number) => (mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0);
 
+/** Optimizes Cloudinary image URLs with automatic WebP/AVIF format, quality, and max width. */
+export const imgUrl = (src: string | undefined | null, width = 800): string => {
+  if (!src) return '';
+  if (!src.includes('res.cloudinary.com') || !src.includes('/upload/') || src.includes('f_auto')) return src;
+  return src.replace('/upload/', `/upload/f_auto,q_auto,w_${width},c_limit/`);
+};
+
 export const STATUS_COLOURS: Record<string, string> = {
   pending_payment: 'bg-amber-100 text-amber-800',
   placed: 'bg-blue-100 text-blue-800',

@@ -52,6 +52,9 @@ const productSchema = new mongoose.Schema(
 productSchema.index({ 'variants.sku': 1 }, { unique: true });
 productSchema.index({ 'variants.barcode': 1 });
 productSchema.index({ name: 'text', tags: 'text', shortDescription: 'text' });
+productSchema.index({ isActive: 1, onlineVisible: 1, category: 1, createdAt: -1 });
+productSchema.index({ isActive: 1, onlineVisible: 1, soldCount: -1, createdAt: -1 });
+productSchema.index({ isActive: 1, onlineVisible: 1, isFeatured: 1, createdAt: -1 });
 
 export type ProductAttrs = InferSchemaType<typeof productSchema>;
 export type ProductDoc = HydratedDocument<ProductAttrs>;

@@ -4,7 +4,7 @@ import Icon from '../../components/Icon';
 import ProductCard from '../../components/ProductCard';
 import { Loading } from '../../components/ui';
 import { api } from '../../lib/api';
-import { inr } from '../../lib/format';
+import { imgUrl, inr } from '../../lib/format';
 import { useShop } from '../../lib/settings';
 import type { Brand, Category, Product } from '../../lib/types';
 
@@ -134,7 +134,7 @@ function CategoryStyleRail({ cat, allCategories, isFirst }: { cat: Category; all
             <div key={`${c._id}-${idx}`} className="w-1/2 shrink-0 px-2 sm:w-1/3 lg:w-1/4">
               <Link to={targetUrl} className="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-[#EAE3DC]">
                 {c.image ? (
-                  <img src={c.image} alt={c.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img src={imgUrl(c.image, 600)} alt={c.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
                     <Icon name="grid" className="h-12 w-12 text-slate-400" />
@@ -157,13 +157,43 @@ function CategoryStyleRail({ cat, allCategories, isFirst }: { cat: Category; all
   );
 }
 
+const HOME_CACHE_KEY = 'wou_home_cache';
+
+interface HomeCache {
+  featured: Product[] | null;
+  popular: Product[] | null;
+  newest: Product[] | null;
+  brands: Brand[];
+  offers: Offer[];
+}
+
+function readHomeCache(): HomeCache {
+  try {
+    const raw = localStorage.getItem(HOME_CACHE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<HomeCache>;
+      return {
+        featured: p.featured ?? null,
+        popular: p.popular ?? null,
+        newest: p.newest ?? null,
+        brands: p.brands ?? [],
+        offers: p.offers ?? [],
+      };
+    }
+  } catch {
+    // ignore invalid cache
+  }
+  return { featured: null, popular: null, newest: null, brands: [], offers: [] };
+}
+
 export default function Home() {
   const { settings, categories } = useShop();
-  const [featured, setFeatured] = useState<Product[] | null>(null);
-  const [popular, setPopular] = useState<Product[] | null>(null);
-  const [newest, setNewest] = useState<Product[] | null>(null);
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [offers, setOffers] = useState<Offer[]>([]);
+  const [initial] = useState<HomeCache>(readHomeCache);
+  const [featured, setFeatured] = useState<Product[] | null>(initial.featured);
+  const [popular, setPopular] = useState<Product[] | null>(initial.popular);
+  const [newest, setNewest] = useState<Product[] | null>(initial.newest);
+  const [brands, setBrands] = useState<Brand[]>(initial.brands);
+  const [offers, setOffers] = useState<Offer[]>(initial.offers);
   const [slide, setSlide] = useState(0);
   const [selectedHeroId, setSelectedHeroId] = useState<string>('');
   const [copied, setCopied] = useState('');
@@ -171,11 +201,23 @@ export default function Home() {
 
   useEffect(() => {
     api.get('/shop/home').then((r) => {
-      setFeatured(r.data.featured);
-      setPopular(r.data.popular);
-      setNewest(r.data.newest);
-      setBrands(r.data.brands);
-      setOffers(r.data.offers);
+      const next: HomeCache = {
+        featured: r.data.featured,
+        popular: r.data.popular,
+        newest: r.data.newest,
+        brands: r.data.brands,
+        offers: r.data.offers,
+      };
+      setFeatured(next.featured);
+      setPopular(next.popular);
+      setNewest(next.newest);
+      setBrands(next.brands);
+      setOffers(next.offers);
+      try {
+        localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
     });
   }, []);
   const banners = settings?.banners?.length ? settings.banners : [{ image: '', title: settings?.storeName || 'World of Unity', subtitle: settings?.tagline || '', link: '/search' }];
@@ -219,7 +261,7 @@ export default function Home() {
             className="group relative block h-[320px] w-full overflow-hidden bg-[#E7DFD7] sm:h-[420px] lg:h-[500px]"
           >
             {heroImage ? (
-              <img src={heroImage} alt={activeHeroCat?.name || 'Category banner'} className="h-full w-full object-cover" />
+              <img src={imgUrl(heroImage, 1600)} alt={activeHeroCat?.name || 'Category banner'} className="h-full w-full object-cover" decoding="async" />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-slate-400">
                 <Icon name="grid" className="h-16 w-16" />
@@ -252,7 +294,7 @@ export default function Home() {
               <Link key={c._id} to={`/category/${c.slug}`} className="group flex w-24 shrink-0 flex-col items-center text-center sm:w-28">
                 <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-white ring-2 ring-white/80 transition group-hover:-translate-y-0.5 group-hover:ring-white sm:h-24 sm:w-24">
                   {c.image ? (
-                    <img src={c.image} alt={c.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <img src={imgUrl(c.image, 360)} alt={c.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" loading="lazy" decoding="async" />
                   ) : (
                     <Icon name="grid" className="h-7 w-7 text-[#C6522C]" />
                   )}
@@ -284,7 +326,7 @@ export default function Home() {
               Shop The Sale →
             </div>
           </div>
-          {roots[0]?.image && <img src={roots[0].image} alt="" className="absolute bottom-0 right-0 h-full w-44 object-cover opacity-85 transition duration-500 group-hover:scale-105" />}
+          {roots[0]?.image && <img src={imgUrl(roots[0].image, 500)} alt="" className="absolute bottom-0 right-0 h-full w-44 object-cover opacity-85 transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />}
         </Link>
         <Link to="/search?sort=newest" className="group relative flex min-h-[210px] items-center justify-between overflow-hidden rounded-2xl bg-[#EFEBE4] p-7">
           <div className="relative z-10 max-w-xs">
@@ -294,7 +336,7 @@ export default function Home() {
               Explore New In →
             </div>
           </div>
-          {roots[1]?.image && <img src={roots[1].image} alt="" className="absolute bottom-0 right-0 h-full w-44 object-cover opacity-85 transition duration-500 group-hover:scale-105" />}
+          {roots[1]?.image && <img src={imgUrl(roots[1].image, 500)} alt="" className="absolute bottom-0 right-0 h-full w-44 object-cover opacity-85 transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />}
         </Link>
       </section>
 
@@ -326,7 +368,7 @@ export default function Home() {
       <section className="mx-auto mt-14 grid max-w-7xl gap-4 px-4 md:grid-cols-2">
         {roots.slice(0, 2).map((c, i) => (
           <Link key={c._id} to={`/category/${c.slug}`} className={`group relative flex min-h-[200px] items-end overflow-hidden rounded-[28px] p-7 ${i ? 'bg-violet-600' : 'bg-brand-600'} text-white`}>
-            {c.image && <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 transition duration-700 group-hover:scale-105" />}
+            {c.image && <img src={imgUrl(c.image, 800)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 transition duration-700 group-hover:scale-105" loading="lazy" decoding="async" />}
             <div className="relative">
               <div className="text-xs font-bold uppercase tracking-widest text-white/70">Collection</div>
               <div className="text-3xl font-extrabold">{c.name}</div>
@@ -346,7 +388,7 @@ export default function Home() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {brands.map((br) => (
               <Link key={br._id} to={`/search?brand=${br.slug}`} className="flex h-20 items-center justify-center rounded-2xl bg-white px-4 text-center font-extrabold tracking-tight text-night-900 ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-soft">
-                {br.logo ? <img src={br.logo} alt={br.name} className="max-h-10" /> : br.name}
+                {br.logo ? <img src={imgUrl(br.logo, 240)} alt={br.name} className="max-h-10" loading="lazy" decoding="async" /> : br.name}
               </Link>
             ))}
           </div>

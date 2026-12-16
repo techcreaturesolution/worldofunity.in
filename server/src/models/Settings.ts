@@ -1,4 +1,5 @@
 import mongoose, { type InferSchemaType } from 'mongoose';
+import { cached } from '../utils/cache.js';
 
 const settingsSchema = new mongoose.Schema(
   {
@@ -41,5 +42,5 @@ export type SettingsAttrs = InferSchemaType<typeof settingsSchema>;
 export const Settings = mongoose.model('Settings', settingsSchema);
 
 export async function getSettings() {
-  return (await Settings.findById('store')) ?? (await Settings.create({ _id: 'store' }));
+  return cached('shop:settingsDoc', 120_000, async () => (await Settings.findById('store')) ?? (await Settings.create({ _id: 'store' })));
 }
