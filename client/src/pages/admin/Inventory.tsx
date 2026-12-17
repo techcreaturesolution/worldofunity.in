@@ -515,6 +515,8 @@ export function Locations() {
   const [list, setList] = useState<Location[] | null>(null);
   const [edit, setEdit] = useState<typeof emptyLoc | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
+  const [pageError, setPageError] = useState('');
   const [error, setError] = useState('');
   const load = () => api.get('/admin/inventory/locations').then((r) => setList(r.data.locations));
   useEffect(() => {
@@ -548,17 +550,39 @@ export function Locations() {
       setError(errorMessage(err));
     }
   };
+  const del = async (loc: Location) => {
+    if (deletingId) return;
+    if (!confirm(`Delete "${loc.name}" (${loc.code})?`)) return;
+    setDeletingId(loc._id);
+    setPageError('');
+    try {
+      await api.delete(`/admin/inventory/locations/${loc._id}`);
+      if (edit?._id === loc._id) setEdit(null);
+      await load();
+    } catch (err) {
+      const msg = errorMessage(err);
+      setPageError(msg);
+      if (edit?._id === loc._id) setError(msg);
+    } finally {
+      setDeletingId('');
+    }
+  };
   if (!list) return <Loading />;
   const a = (k: keyof Location['address']) => ({ value: edit?.address[k] || '', onChange: (e: { target: { value: string } }) => setEdit({ ...edit!, address: { ...edit!.address, [k]: e.target.value } }) });
   return (
     <div>
       <PageTitle title="Stores & warehouses">
         {can('settings.manage') && (
-          <button className="btn-primary" onClick={() => (setError(''), setEdit({ ...emptyLoc }))}>
+          <button className="btn-primary" onClick={() => (setError(''), setPageError(''), setEdit({ ...emptyLoc }))}>
             Add location
           </button>
         )}
       </PageTitle>
+      {pageError && (
+        <div className="mb-4">
+          <Alert>{pageError}</Alert>
+        </div>
+      )}
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {list.map((l, i) => {
           const isWarehouse = l.type === 'warehouse';
@@ -645,7 +669,21 @@ export function Locations() {
               </div>
 
               {can('settings.manage') && (
-                <div className={`relative flex items-center justify-end border-t px-5 py-3 ${darkCard ? 'border-white/15 bg-black/25 backdrop-blur-sm' : 'border-slate-100 bg-[#FAF3EF]/60'}`}>
+                <div className={`relative flex items-center justify-end gap-2 border-t px-5 py-3 ${darkCard ? 'border-white/15 bg-black/25 backdrop-blur-sm' : 'border-slate-100 bg-[#FAF3EF]/60'}`}>
+                  {!l.fulfilsOnline && (
+                    <button
+                      type="button"
+                      disabled={deletingId === l._id}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                        darkCard
+                          ? 'bg-red-500/20 text-red-200 hover:bg-red-500/35'
+                          : 'bg-white text-red-600 ring-1 ring-red-200 hover:bg-red-600 hover:text-white'
+                      }`}
+                      onClick={() => del(l)}
+                    >
+                      {deletingId === l._id ? 'Deleting…' : 'Delete'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -748,11 +786,25 @@ export function Locations() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-4">
-              <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
-                Cancel
-              </button>
-              <button className="btn-primary px-6">Save</button>
+            <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-4">
+              <div>
+                {edit._id && !edit.fulfilsOnline && (
+                  <button
+                    type="button"
+                    disabled={deletingId === edit._id}
+                    className="btn-outline text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    onClick={() => del(edit as Location)}
+                  >
+                    {deletingId === edit._id ? 'Deleting…' : 'Delete location'}
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button type="button" className="btn-outline" onClick={() => setEdit(null)}>
+                  Cancel
+                </button>
+                <button className="btn-primary px-6">Save</button>
+              </div>
             </div>
           </form>
         )}

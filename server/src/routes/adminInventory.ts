@@ -6,7 +6,9 @@ import { PERMISSIONS } from '../models/constants.js';
 import { nextSeq } from '../models/Counter.js';
 import { Inventory, StockMovement, StockTransfer } from '../models/Inventory.js';
 import { Location } from '../models/Location.js';
+import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
+import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
 import { addStock, setStock, takeStock } from '../services/stock.js';
 import { toCsv } from '../utils/csv.js';
@@ -59,6 +61,30 @@ r.put('/locations/:id', settings, async (req, res) => {
   await loc.save();
   await audit(req, 'location.update', 'Location', loc._id, loc.name);
   res.json({ location: loc });
+});
+
+r.delete('/locations/:id', settings, async (req, res) => {
+  checkLoc(req, req.params.id);
+  const loc = await Location.findById(req.params.id);
+  if (!loc) throw new HttpError(404, 'Location not found');
+  if (loc.fulfilsOnline) throw new HttpError(400, 'Select another location to ship online orders before deleting this one');
+  if (await Inventory.exists({ location: loc._id, qty: { $gt: 0 } })) {
+    throw new HttpError(400, 'Transfer or clear stock at this location before deleting');
+  }
+  const [hasOrders, hasTransfers] = await Promise.all([
+    Order.exists({ location: loc._id }),
+    StockTransfer.exists({ $or: [{ from: loc._id }, { to: loc._id }] }),
+  ]);
+  if (hasOrders || hasTransfers) {
+    throw new HttpError(400, 'This location has existing orders or stock transfers — mark it inactive instead');
+  }
+  await Promise.all([
+    Inventory.deleteMany({ location: loc._id }),
+    User.updateMany({ locations: loc._id }, { $pull: { locations: loc._id } }),
+    loc.deleteOne(),
+  ]);
+  await audit(req, 'location.delete', 'Location', loc._id, loc.name);
+  res.json({ ok: true });
 });
 
 /* ---------- stock ---------- */
