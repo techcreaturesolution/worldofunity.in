@@ -8,6 +8,7 @@ import { INDIAN_STATES, inr } from '../../lib/format';
 import { payOrder } from '../../lib/payOrder';
 import { useShop } from '../../lib/settings';
 import type { Address, Order, Quote } from '../../lib/types';
+import { cleanAddress, digitsOnly, validateAddress } from '../../lib/validate';
 
 const blank: Address = { name: '', phone: '', line1: '', line2: '', landmark: '', city: '', state: 'Gujarat', pincode: '' };
 
@@ -56,11 +57,18 @@ export default function Checkout() {
 
   const place = async () => {
     if (placingRef.current || busy || !quote) return;
+    if (!addressId) {
+      const addrErr = validateAddress(form);
+      if (addrErr) {
+        setError(addrErr);
+        return;
+      }
+    }
     placingRef.current = true;
     setError('');
     setBusy(true);
     try {
-      const body = { items: items.map((i) => ({ sku: i.sku, qty: i.qty })), paymentMethod: method, couponCode: applied || undefined, note, ...(addressId ? { addressId } : { address: form, saveAddress: save }) };
+      const body = { items: items.map((i) => ({ sku: i.sku, qty: i.qty })), paymentMethod: method, couponCode: applied || undefined, note: note.trim(), ...(addressId ? { addressId } : { address: cleanAddress(form), saveAddress: save }) };
       const r = await api.post('/orders', body);
       const order: Order = r.data.order;
       clear();
@@ -170,22 +178,29 @@ export default function Checkout() {
             {!addressId && (
               <div className={`${addresses.length > 0 ? 'mt-5 border-t border-slate-100 pt-5' : ''} grid gap-3.5 sm:grid-cols-2`}>
                 <Field label="Full name">
-                  <input className="input" placeholder="Recipient full name" {...f('name')} />
+                  <input className="input" placeholder="Recipient full name" minLength={2} maxLength={80} {...f('name')} />
                 </Field>
                 <Field label="Mobile">
-                  <input className="input" placeholder="10-digit mobile number" maxLength={10} {...f('phone')} />
+                  <input
+                    className="input"
+                    placeholder="10-digit mobile number"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: digitsOnly(e.target.value, 10) })}
+                  />
                 </Field>
                 <Field label="Address line 1" className="sm:col-span-2">
-                  <input className="input" placeholder="House / Flat no., Building, Street" {...f('line1')} />
+                  <input className="input" placeholder="House / Flat no., Building, Street" minLength={3} maxLength={200} {...f('line1')} />
                 </Field>
                 <Field label="Address line 2">
-                  <input className="input" placeholder="Area, Colony (optional)" {...f('line2')} />
+                  <input className="input" placeholder="Area, Colony (optional)" maxLength={200} {...f('line2')} />
                 </Field>
                 <Field label="Landmark">
-                  <input className="input" placeholder="Near school, temple, etc." {...f('landmark')} />
+                  <input className="input" placeholder="Near school, temple, etc." maxLength={100} {...f('landmark')} />
                 </Field>
                 <Field label="City">
-                  <input className="input" placeholder="City" {...f('city')} />
+                  <input className="input" placeholder="City" minLength={2} maxLength={80} {...f('city')} />
                 </Field>
                 <Field label="State">
                   <select className="input" {...f('state')}>
@@ -195,7 +210,14 @@ export default function Checkout() {
                   </select>
                 </Field>
                 <Field label="Pincode">
-                  <input className="input" placeholder="6-digit pincode" maxLength={6} {...f('pincode')} />
+                  <input
+                    className="input"
+                    placeholder="6-digit pincode"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={form.pincode}
+                    onChange={(e) => setForm({ ...form, pincode: digitsOnly(e.target.value, 6) })}
+                  />
                 </Field>
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1 sm:col-span-2">
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
@@ -203,12 +225,17 @@ export default function Checkout() {
                   </label>
                   <button
                     type="button"
-                    disabled={savingAddr || !form.name.trim() || form.phone.length < 10 || !form.line1.trim() || !form.city.trim() || form.pincode.length !== 6}
+                    disabled={savingAddr}
                     onClick={async () => {
+                      const addrErr = validateAddress(form);
+                      if (addrErr) {
+                        setError(addrErr);
+                        return;
+                      }
                       setSavingAddr(true);
                       setError('');
                       try {
-                        const r = await api.post('/account/addresses', { label: 'Home', ...form, isDefault: addresses.length === 0 });
+                        const r = await api.post('/account/addresses', { label: 'Home', ...cleanAddress(form), isDefault: addresses.length === 0 });
                         setAddresses(r.data.addresses);
                         const added = r.data.addresses[r.data.addresses.length - 1];
                         if (added?._id) setAddressId(added._id);
@@ -266,7 +293,7 @@ export default function Checkout() {
             </div>
           ))}
           <div className="mt-3 flex gap-2">
-            <input className="input" placeholder="Coupon code" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} />
+            <input className="input" placeholder="Coupon code" value={coupon} onChange={(e) => setCoupon(e.target.value.trim().toUpperCase())} />
             {applied ? (
               <button className="btn-outline" onClick={() => (setApplied(''), setCoupon(''))}>
                 Remove

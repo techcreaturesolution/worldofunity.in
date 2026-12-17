@@ -1,14 +1,9 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { label, STATUS_COLOURS } from '../lib/format';
+import { AdminSubNavContext } from '../lib/uiHelpers';
 
-export const AdminSubNavContext = createContext<{ to: string; label: string }[]>([]);
 let lastTabRect: { groupKey: string; left: number; width: number } | null = null;
-
-/** Capped staggered animationDelay helper for Level 3 cards/rows and Level 4 inner elements. */
-export const staggerStyle = (index: number, baseMs = 180, stepMs = 65, maxMs = 520): CSSProperties => ({
-  animationDelay: `${Math.min(index * stepMs, maxMs) + baseMs}ms`,
-});
 
 export function Spinner({ className = '' }: { className?: string }) {
   return <div className={`h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent ${className}`} />;

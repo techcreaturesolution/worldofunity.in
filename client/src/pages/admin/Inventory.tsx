@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, staggerStyle } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { dateTime, INDIAN_STATES, inr, label } from '../../lib/format';
+import { dateTime, imgUrl, INDIAN_STATES, inr, label } from '../../lib/format';
 import type { Location } from '../../lib/types';
+import { staggerStyle } from '../../lib/uiHelpers';
 import { useLocations } from '../../lib/useLocations';
 
 interface StockRow {
@@ -166,7 +167,7 @@ export function Stock() {
                     <td>
                       <div className="flex items-center gap-3">
                         {r.image ? (
-                          <img src={r.image} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                          <img src={imgUrl(r.image, 120)} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover" loading="lazy" decoding="async" />
                         ) : (
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-400">
                             IMG
@@ -573,7 +574,7 @@ export function Locations() {
             >
               {hasPhoto ? (
                 <>
-                  <img src={l.image} alt={l.name} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img src={imgUrl(l.image, 600)} alt={l.name} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/60 to-black/45" />
                 </>
               ) : (
@@ -707,7 +708,7 @@ export function Locations() {
               <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2">
                 <div className="flex items-center gap-3">
                   {edit.image ? (
-                    <img src={edit.image} alt="" className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-cover" />
+                    <img src={imgUrl(edit.image, 160)} alt="" className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-cover" decoding="async" />
                   ) : (
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-400">IMG</div>
                   )}

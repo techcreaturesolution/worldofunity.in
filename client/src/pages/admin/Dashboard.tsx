@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Badge, Loading, PageTitle, staggerStyle } from '../../components/ui';
+import { Alert, Badge, Loading, PageTitle } from '../../components/ui';
 import { api } from '../../lib/api';
 import { dateTime, inr } from '../../lib/format';
+import { staggerStyle } from '../../lib/uiHelpers';
 
 interface Dash {
   today: { online: { revenue: number; orders: number }; pos: { revenue: number; orders: number } };

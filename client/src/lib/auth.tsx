@@ -7,11 +7,12 @@ interface AuthState {
   user: User | null;
   loading: boolean;
   setSession: (token: string, user: User) => void;
+  updateUser: (user: User) => void;
   logout: () => void;
   can: (perm: string) => boolean;
 }
 
-const Ctx = createContext<AuthState>({ user: null, loading: true, setSession: () => {}, logout: () => {}, can: () => false });
+const Ctx = createContext<AuthState>({ user: null, loading: true, setSession: () => {}, updateUser: () => {}, logout: () => {}, can: () => false });
 
 function readUserCache(): User | null {
   try {
@@ -77,6 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(u);
     setLoading(false);
   }, []);
+  const updateUser = useCallback((u: User) => {
+    writeUserCache(u);
+    setUser(u);
+  }, []);
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     writeUserCache(null);
@@ -85,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const can = useCallback((perm: string) => Boolean(user?.kind === 'staff' && (user.isOwner || user.permissions.includes(perm))), [user]);
 
-  return <Ctx.Provider value={{ user, loading, setSession, logout, can }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, setSession, updateUser, logout, can }}>{children}</Ctx.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

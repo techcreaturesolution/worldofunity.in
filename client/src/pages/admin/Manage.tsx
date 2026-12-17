@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, Stars, staggerStyle } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, Stars } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { date, dateTime, INDIAN_STATES, inr, label, today } from '../../lib/format';
+import { date, dateTime, imgUrl, INDIAN_STATES, inr, label, today } from '../../lib/format';
 import type { Category, Location } from '../../lib/types';
+import { staggerStyle } from '../../lib/uiHelpers';
 import { useLocations } from '../../lib/useLocations';
 
 /* ---------- customers ---------- */
@@ -1003,7 +1004,7 @@ export function SettingsPage() {
             <div className="flex items-center justify-between gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
               <div className="flex items-center gap-3.5">
                 {s.logo ? (
-                  <img src={s.logo} alt="Store logo" className="h-14 w-14 rounded-xl border border-slate-200 bg-white object-contain p-1" />
+                  <img src={imgUrl(s.logo, 200)} alt="Store logo" className="h-14 w-14 rounded-xl border border-slate-200 bg-white object-contain p-1" decoding="async" />
                 ) : (
                   <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-400">LOGO</div>
                 )}
@@ -1067,7 +1068,7 @@ export function SettingsPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
                         {b.image ? (
-                          <img src={b.image} alt="" className="h-9 w-14 rounded-lg border border-slate-200 object-cover" />
+                          <img src={imgUrl(b.image, 200)} alt="" className="h-9 w-14 rounded-lg border border-slate-200 object-cover" loading="lazy" decoding="async" />
                         ) : (
                           <div className="flex h-9 w-14 items-center justify-center rounded-lg border border-slate-200 bg-white text-[10px] font-medium text-slate-400">No img</div>
                         )}

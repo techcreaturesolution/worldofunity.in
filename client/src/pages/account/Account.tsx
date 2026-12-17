@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Badge, Empty, Field, Loading, Modal } from '../../components/ui';
-import { api, downloadFile, errorMessage, TOKEN_KEY } from '../../lib/api';
+import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
 import { date, dateTime, imgUrl, INDIAN_STATES, inr, label, off } from '../../lib/format';
 import type { Address, Order, Product } from '../../lib/types';
 import { payOrder } from '../../lib/payOrder';
+import { cleanAddress, digitsOnly, safeHttpUrl, validateAddress, validatePassword } from '../../lib/validate';
+import { useWishlist } from '../../lib/wishlist';
 
 export function AccountLayout() {
   const { user, loading } = useAuth();
@@ -272,8 +274,8 @@ export function MyOrder() {
                 {o.shipment.etd && <div className="text-xs text-slate-500">Expected delivery: {o.shipment.etd}</div>}
               </div>
             </div>
-            {o.shipment.trackingUrl && (
-              <a href={o.shipment.trackingUrl} target="_blank" rel="noreferrer" className="btn-primary btn-sm">
+            {safeHttpUrl(o.shipment.trackingUrl) && (
+              <a href={safeHttpUrl(o.shipment.trackingUrl)!} target="_blank" rel="noopener noreferrer" className="btn-primary btn-sm">
                 Track shipment ↗
               </a>
             )}
@@ -412,20 +414,29 @@ export function Addresses() {
   const [list, setList] = useState<Address[] | null>(null);
   const [edit, setEdit] = useState<Address | null>(null);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     api.get('/account/profile').then((r) => setList(r.data.addresses));
   }, []);
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!edit) return;
+    if (!edit || saving) return;
+    const addrErr = validateAddress(edit);
+    if (addrErr) {
+      setError(addrErr);
+      return;
+    }
+    setSaving(true);
     try {
-      const { _id, ...body } = edit;
+      const { _id, ...body } = cleanAddress(edit);
       const r = _id ? await api.put(`/account/addresses/${_id}`, body) : await api.post('/account/addresses', body);
       setList(r.data.addresses);
       setEdit(null);
       setError('');
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
   const del = async (id: string) => {
@@ -500,28 +511,42 @@ export function Addresses() {
       <Modal title={edit?._id ? 'Edit address' : 'New address'} open={Boolean(edit)} onClose={() => setEdit(null)}>
         <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
           <Field label="Label">
-            <input className="input" {...f('label')} />
+            <input className="input" maxLength={30} {...f('label')} />
           </Field>
           <Field label="Full name">
-            <input className="input" {...f('name')} />
+            <input className="input" minLength={2} maxLength={80} required {...f('name')} />
           </Field>
           <Field label="Mobile">
-            <input className="input" {...f('phone')} />
+            <input
+              className="input"
+              inputMode="numeric"
+              maxLength={10}
+              required
+              value={edit?.phone || ''}
+              onChange={(e) => setEdit({ ...edit!, phone: digitsOnly(e.target.value, 10) })}
+            />
           </Field>
           <Field label="Pincode">
-            <input className="input" {...f('pincode')} />
+            <input
+              className="input"
+              inputMode="numeric"
+              maxLength={6}
+              required
+              value={edit?.pincode || ''}
+              onChange={(e) => setEdit({ ...edit!, pincode: digitsOnly(e.target.value, 6) })}
+            />
           </Field>
           <Field label="Address line 1" className="sm:col-span-2">
-            <input className="input" {...f('line1')} />
+            <input className="input" minLength={3} maxLength={200} required {...f('line1')} />
           </Field>
           <Field label="Address line 2">
-            <input className="input" {...f('line2')} />
+            <input className="input" maxLength={200} {...f('line2')} />
           </Field>
           <Field label="Landmark">
-            <input className="input" {...f('landmark')} />
+            <input className="input" maxLength={100} {...f('landmark')} />
           </Field>
           <Field label="City">
-            <input className="input" {...f('city')} />
+            <input className="input" minLength={2} maxLength={80} required {...f('city')} />
           </Field>
           <Field label="State">
             <select className="input" {...f('state')}>
@@ -538,7 +563,9 @@ export function Addresses() {
               <Alert>{error}</Alert>
             </div>
           )}
-          <button className="btn-primary sm:col-span-2">Save</button>
+          <button className="btn-primary sm:col-span-2" disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
         </form>
       </Modal>
     </div>
@@ -548,12 +575,16 @@ export function Addresses() {
 export function Wishlist() {
   const [items, setItems] = useState<Product[] | null>(null);
   const cart = useCart();
+  const { sync, toggle } = useWishlist();
   const nav = useNavigate();
   useEffect(() => {
-    api.get('/account/wishlist').then((r) => setItems(r.data.items));
-  }, []);
+    api.get('/account/wishlist').then((r) => {
+      setItems(r.data.items);
+      sync(Array.isArray(r.data.ids) ? r.data.ids : []);
+    });
+  }, [sync]);
   const remove = async (id: string) => {
-    await api.post(`/account/wishlist/${id}`);
+    await toggle(id);
     setItems((prev) => (prev ? prev.filter((p) => p._id !== id) : prev));
   };
   const moveToBag = (p: Product) => {
@@ -629,26 +660,58 @@ export function Wishlist() {
 }
 
 export function Profile() {
-  const { user } = useAuth();
+  const { user, setSession, updateUser } = useAuth();
   const [name, setName] = useState(user?.name || '');
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
+  const [savingName, setSavingName] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const saveName = async () => {
+    if (savingName) return;
+    const cleanName = name.trim();
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      setMsg({ kind: 'error', text: 'Full name must be between 2 and 80 characters' });
+      return;
+    }
+    setSavingName(true);
     try {
-      await api.put('/account/profile', { name });
+      const r = await api.put('/account/profile', { name: cleanName });
+      if (r.data?.user) {
+        updateUser(r.data.user);
+        setName(r.data.user.name);
+      }
       setMsg({ kind: 'success', text: 'Profile updated' });
     } catch (e) {
       setMsg({ kind: 'error', text: errorMessage(e) });
+    } finally {
+      setSavingName(false);
     }
   };
   const savePw = async () => {
+    if (savingPw) return;
+    if (!pw.currentPassword) {
+      setMsg({ kind: 'error', text: 'Enter your current password' });
+      return;
+    }
+    const pwErr = validatePassword(pw.newPassword);
+    if (pwErr) {
+      setMsg({ kind: 'error', text: pwErr });
+      return;
+    }
+    if (pw.newPassword === pw.currentPassword) {
+      setMsg({ kind: 'error', text: 'New password must be different from current password' });
+      return;
+    }
+    setSavingPw(true);
     try {
       const r = await api.post('/auth/change-password', pw);
-      localStorage.setItem(TOKEN_KEY, r.data.token);
+      if (user && r.data?.token) setSession(r.data.token, user);
       setPw({ currentPassword: '', newPassword: '' });
       setMsg({ kind: 'success', text: 'Password changed' });
     } catch (e) {
       setMsg({ kind: 'error', text: errorMessage(e) });
+    } finally {
+      setSavingPw(false);
     }
   };
   return (
@@ -671,7 +734,7 @@ export function Profile() {
               </div>
             </div>
             <Field label="Full name">
-              <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" value={name} onChange={(e) => setName(e.target.value)} />
+              <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <div className="space-y-2 rounded-xl border border-[#E5D7CE]/70 bg-[#FAF3EF]/70 p-3.5 text-xs">
               <div className="flex items-center justify-between gap-2">
@@ -684,8 +747,8 @@ export function Profile() {
               </div>
             </div>
           </div>
-          <button className="mt-5 w-full rounded-xl bg-[#C6522C] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#b04623]" onClick={saveName}>
-            Save changes
+          <button disabled={savingName} className="mt-5 w-full rounded-xl bg-[#C6522C] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#b04623] disabled:opacity-60" onClick={saveName}>
+            {savingName ? 'Saving…' : 'Save changes'}
           </button>
         </div>
 
@@ -706,12 +769,12 @@ export function Profile() {
             <Field label="Current password">
               <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" type="password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
             </Field>
-            <Field label="New password">
-              <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" type="password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
+            <Field label="New password" hint="At least 8 characters">
+              <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" type="password" minLength={8} maxLength={100} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
             </Field>
           </div>
-          <button className="mt-5 w-full rounded-xl bg-[#1A1816] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800" onClick={savePw}>
-            Change password
+          <button disabled={savingPw} className="mt-5 w-full rounded-xl bg-[#1A1816] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60" onClick={savePw}>
+            {savingPw ? 'Updating…' : 'Change password'}
           </button>
         </div>
       </div>

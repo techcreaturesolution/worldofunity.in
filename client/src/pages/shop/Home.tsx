@@ -64,11 +64,6 @@ function CategoryStyleRail({ cat, allCategories, isFirst }: { cat: Category; all
   const loopCards = canAutoPlay ? [...cards, ...cards.slice(0, 4)] : cards;
 
   useEffect(() => {
-    setAnimate(false);
-    setIndex(0);
-  }, [activeSub?._id]);
-
-  useEffect(() => {
     if (!canAutoPlay) return;
     const t = setInterval(() => {
       setAnimate(true);
@@ -102,7 +97,11 @@ function CategoryStyleRail({ cat, allCategories, isFirst }: { cat: Category; all
                   <button
                     key={sub._id}
                     type="button"
-                    onClick={() => setSelectedSubId(sub._id)}
+                    onClick={() => {
+                      setAnimate(false);
+                      setIndex(0);
+                      setSelectedSubId(sub._id);
+                    }}
                     className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                       active ? 'bg-[#C6522C] text-white shadow-sm' : 'bg-white text-[#1A1816] ring-1 ring-slate-200 hover:ring-[#C6522C]'
                     }`}
@@ -261,7 +260,7 @@ export default function Home() {
             className="group relative block h-[320px] w-full overflow-hidden bg-[#E7DFD7] sm:h-[420px] lg:h-[500px]"
           >
             {heroImage ? (
-              <img src={imgUrl(heroImage, 1600)} alt={activeHeroCat?.name || 'Category banner'} className="h-full w-full object-cover" decoding="async" />
+              <img src={imgUrl(heroImage, 1600)} alt={activeHeroCat?.name || 'Category banner'} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-slate-400">
                 <Icon name="grid" className="h-16 w-16" />

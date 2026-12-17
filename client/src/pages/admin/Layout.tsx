@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { AdminSubNavContext, Loading } from '../../components/ui';
+import { Loading } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
+import { AdminSubNavContext } from '../../lib/uiHelpers';
 
 const NAV: { to: string; label: string; perm: string; group: string }[] = [
   { to: '/admin', label: 'Dashboard', perm: 'dashboard.view', group: 'Overview' },

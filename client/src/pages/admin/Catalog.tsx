@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, staggerStyle } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
-import { inr } from '../../lib/format';
+import { imgUrl, inr } from '../../lib/format';
 import type { Brand, Category, Product, Variant } from '../../lib/types';
+import { staggerStyle } from '../../lib/uiHelpers';
 import { useLocations } from '../../lib/useLocations';
 
 const catName = (c: Product['category']) => (typeof c === 'object' ? c?.name : '');
@@ -146,7 +147,7 @@ export function Products() {
               >
                 <div className={`aspect-square w-full overflow-hidden rounded-xl ${active ? 'ring-1 ring-white/40' : 'bg-[#FAF3EF]'}`}>
                   {c.image ? (
-                    <img src={c.image} alt={c.name} className="h-full w-full object-cover object-top" />
+                    <img src={imgUrl(c.image, 200)} alt={c.name} className="h-full w-full object-cover object-top" loading="lazy" decoding="async" />
                   ) : (
                     <div className={`flex h-full w-full items-center justify-center text-sm font-bold ${active ? 'text-white' : 'text-[#C6522C]'}`}>
                       {c.name.slice(0, 2).toUpperCase()}
@@ -196,7 +197,7 @@ export function Products() {
                   <td className="w-8">
                     <input type="checkbox" checked={selected.includes(p._id)} onChange={() => toggleOne(p._id)} aria-label={`Select ${p.name}`} />
                   </td>
-                  <td className="w-12">{p.images[0] && <img src={p.images[0]} alt="" className="h-10 w-10 rounded object-cover" />}</td>
+                  <td className="w-12">{p.images[0] && <img src={imgUrl(p.images[0], 120)} alt="" className="h-10 w-10 rounded object-cover" loading="lazy" decoding="async" />}</td>
                   <td>
                     <Link to={`/admin/products/${p._id}`} className="link animate-fade-up inline-block font-medium" style={staggerStyle(i, 190)}>
                       {p.name}
@@ -490,7 +491,7 @@ export function ProductForm() {
 
             {form.images[0] && (
               <div className="relative mb-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                <img src={form.images[0]} alt="Main product" className="aspect-[4/3] w-full object-cover object-top" />
+                <img src={imgUrl(form.images[0], 600)} alt="Main product" className="aspect-[4/3] w-full object-cover object-top" decoding="async" />
                 <span className="absolute left-2 top-2 rounded-md bg-[#C6522C] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
                   Main
                 </span>
@@ -513,7 +514,7 @@ export function ProductForm() {
                     const realIdx = idx + 1;
                     return (
                       <div key={`${src}-${realIdx}`} className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                        <img src={src} alt="" className="aspect-square w-full object-cover" />
+                        <img src={imgUrl(src, 240)} alt="" className="aspect-square w-full object-cover" loading="lazy" decoding="async" />
                         <button
                           type="button"
                           className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[10px] font-bold text-red-600 shadow hover:bg-red-50"
@@ -681,7 +682,7 @@ export function Categories() {
                   <div className="animate-fade-up flex items-center gap-2.5" style={staggerStyle(i, 170)}>
                     {depth > 0 && <span className="text-slate-400">└</span>}
                     {c.image ? (
-                      <img src={c.image} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                      <img src={imgUrl(c.image, 120)} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 object-cover" loading="lazy" decoding="async" />
                     ) : (
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-500">{c.name.slice(0, 2).toUpperCase()}</div>
                     )}
@@ -740,7 +741,7 @@ export function Categories() {
               <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3">
                 <div className="flex items-center gap-3">
                   {edit.image ? (
-                    <img src={edit.image} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-cover" />
+                    <img src={imgUrl(edit.image, 160)} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-cover" decoding="async" />
                   ) : (
                     <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-400">IMG</div>
                   )}
@@ -868,7 +869,7 @@ export function Brands() {
                 <td>
                   <div className="animate-fade-up flex items-center gap-3" style={staggerStyle(i, 170)}>
                     {b.logo ? (
-                      <img src={b.logo} alt={b.name} className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5" />
+                      <img src={imgUrl(b.logo, 120)} alt={b.name} className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5" loading="lazy" decoding="async" />
                     ) : (
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-500">{b.name.slice(0, 2).toUpperCase()}</div>
                     )}
@@ -906,7 +907,7 @@ export function Brands() {
               <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3">
                 <div className="flex items-center gap-3">
                   {edit.logo ? (
-                    <img src={edit.logo} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1" />
+                    <img src={imgUrl(edit.logo, 160)} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1" decoding="async" />
                   ) : (
                     <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-400">LOGO</div>
                   )}

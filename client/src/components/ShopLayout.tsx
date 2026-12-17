@@ -2,12 +2,22 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
+import { imgUrl } from '../lib/format';
 import { useShop } from '../lib/settings';
+import { useWishlist } from '../lib/wishlist';
 import Icon from './Icon';
+
+const prefetch = {
+  shop: () => void import('../pages/shop/Listing'),
+  cart: () => void import('../pages/shop/Cart'),
+  about: () => void import('../pages/shop/About'),
+  stores: () => void import('../pages/shop/Stores'),
+  account: () => void import('../pages/account/Account'),
+};
 
 export function Logo({ light = false }: { light?: boolean }) {
   const { settings } = useShop();
-  const src = settings?.logo || '/logo-png.webp';
+  const src = settings?.logo ? imgUrl(settings.logo, 320) : '/logo-png.webp';
   return <img src={src} alt={settings?.storeName || 'World of Unity'} className={`h-11 w-auto object-contain ${light ? 'brightness-0 invert' : ''}`} decoding="async" />;
 }
 
@@ -15,6 +25,7 @@ export default function ShopLayout() {
   const { settings, categories } = useShop();
   const { user, logout } = useAuth();
   const { count } = useCart();
+  const { count: wishlistCount } = useWishlist();
   const nav = useNavigate();
   const loc = useLocation();
   const [q, setQ] = useState('');
@@ -27,7 +38,6 @@ export default function ShopLayout() {
   const headerRef = useRef<HTMLElement>(null);
   const roots = categories.filter((c) => !c.parent && c.showInMenu !== false);
   const children = (id: string) => categories.filter((c) => c.parent === id);
-  const wishlistCount = 0;
 
   useEffect(() => {
     const h = () => {
@@ -91,19 +101,22 @@ export default function ShopLayout() {
               </NavLink>
               <NavLink
                 to="/search"
-                onMouseEnter={() => setMega(null)}
+                onMouseEnter={() => {
+                  setMega(null);
+                  prefetch.shop();
+                }}
                 onClick={close}
                 className={({ isActive }) => `nav-link-rtl py-1 transition hover:opacity-80 ${isActive || loc.pathname.startsWith('/category') ? 'nav-link-active font-semibold' : ''}`}
               >
                 Shop
               </NavLink>
-              <NavLink to="/search?sort=popular" onClick={close} className="nav-link-rtl py-1 transition hover:opacity-80">
+              <NavLink to="/search?sort=popular" onMouseEnter={prefetch.shop} onClick={close} className="nav-link-rtl py-1 transition hover:opacity-80">
                 Compare
               </NavLink>
-              <NavLink to="/page/about" onClick={close} className={({ isActive }) => `nav-link-rtl py-1 transition hover:opacity-80 ${isActive ? 'nav-link-active font-semibold' : ''}`}>
+              <NavLink to="/page/about" onMouseEnter={prefetch.about} onClick={close} className={({ isActive }) => `nav-link-rtl py-1 transition hover:opacity-80 ${isActive ? 'nav-link-active font-semibold' : ''}`}>
                 About us
               </NavLink>
-              <NavLink to="/stores" onClick={close} className={({ isActive }) => `nav-link-rtl py-1 transition hover:opacity-80 ${isActive ? 'nav-link-active font-semibold' : ''}`}>
+              <NavLink to="/stores" onMouseEnter={prefetch.stores} onClick={close} className={({ isActive }) => `nav-link-rtl py-1 transition hover:opacity-80 ${isActive ? 'nav-link-active font-semibold' : ''}`}>
                 Contact us
               </NavLink>
             </nav>
@@ -128,19 +141,19 @@ export default function ShopLayout() {
               </svg>
             </button>
             <span className="hidden h-5 w-px bg-[#E5D7CE] sm:block" />
-            <Link to={user ? (user.kind === 'staff' ? '/admin' : '/account') : '/login'} className="hidden rounded-full p-2 transition hover:opacity-75 sm:block" aria-label={user ? user.name : 'Account'} title={user ? user.name : 'Account'}>
+            <Link to={user ? (user.kind === 'staff' ? '/admin' : '/account') : '/login'} onMouseEnter={user?.kind === 'customer' ? prefetch.account : undefined} className="hidden rounded-full p-2 transition hover:opacity-75 sm:block" aria-label={user ? user.name : 'Account'} title={user ? user.name : 'Account'}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
                 <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
             </Link>
-            <Link to="/account/wishlist" className="relative hidden rounded-full p-2 transition hover:opacity-75 sm:flex sm:items-center" aria-label="Wishlist">
+            <Link to="/account/wishlist" onMouseEnter={prefetch.account} className="relative hidden rounded-full p-2 transition hover:opacity-75 sm:flex sm:items-center" aria-label="Wishlist">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
                 <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
               </svg>
               <span className="-ml-1 -mt-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-bold text-white">{wishlistCount}</span>
             </Link>
-            <Link to="/cart" className="relative flex items-center rounded-full p-2 transition hover:opacity-75" aria-label="Cart">
+            <Link to="/cart" onMouseEnter={prefetch.cart} className="relative flex items-center rounded-full p-2 transition hover:opacity-75" aria-label="Cart">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
                 <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
                 <path d="M3 6h18" />
@@ -184,7 +197,10 @@ export default function ShopLayout() {
           <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 text-sm whitespace-nowrap text-slate-900">
             <NavLink
               to="/search"
-              onMouseEnter={() => setMega(null)}
+              onMouseEnter={() => {
+                setMega(null);
+                prefetch.shop();
+              }}
               onClick={close}
               className={({ isActive }) => `nav-link-rtl shrink-0 py-2.5 mr-4 font-semibold transition hover:opacity-80 ${isActive ? 'nav-link-active' : ''}`}
             >
@@ -194,7 +210,10 @@ export default function ShopLayout() {
               <NavLink
                 key={c._id}
                 to={`/category/${c.slug}`}
-                onMouseEnter={() => setMega(c._id)}
+                onMouseEnter={() => {
+                  setMega(c._id);
+                  prefetch.shop();
+                }}
                 onClick={close}
                 className={({ isActive }) => `nav-link-rtl shrink-0 px-3 py-2.5 font-medium text-slate-900 transition hover:opacity-80 ${isActive || mega === c._id ? 'nav-link-active' : ''}`}
               >
@@ -304,7 +323,7 @@ export default function ShopLayout() {
           {/* Top Row: Logo + Description */}
           <div className="grid items-center gap-6 border-b border-white/10 pb-10 md:grid-cols-[260px_1fr]">
             <Link to="/" className="inline-block">
-              <img src={settings?.logo || '/logo-png.webp'} alt={settings?.storeName || 'World of Unity'} className="h-14 w-auto object-contain brightness-0 invert" />
+              <img src={settings?.logo ? imgUrl(settings.logo, 320) : '/logo-png.webp'} alt={settings?.storeName || 'World of Unity'} className="h-14 w-auto object-contain brightness-0 invert" loading="lazy" decoding="async" />
             </Link>
             <p className="max-w-3xl text-sm leading-relaxed text-white/75">
               World Of Unity is your one-stop online shopping destination for fashion, kids wear, footwear, toys, jewelry, perfumes, and lifestyle products. We provide quality products at affordable prices with trusted service and secure shopping.
@@ -415,6 +434,7 @@ export default function ShopLayout() {
             <Icon name={icon} />
             {text}
             {text === 'Cart' && count > 0 && <span className="absolute right-[30%] top-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{count}</span>}
+            {text === 'Wishlist' && wishlistCount > 0 && <span className="absolute right-[26%] top-1 rounded-full bg-[#C6522C] px-1.5 text-[9px] text-white">{wishlistCount}</span>}
           </NavLink>
         ))}
       </nav>

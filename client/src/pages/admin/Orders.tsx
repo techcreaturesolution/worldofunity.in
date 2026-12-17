@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, staggerStyle } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { dateTime, inr, label } from '../../lib/format';
 import type { Order } from '../../lib/types';
+import { staggerStyle } from '../../lib/uiHelpers';
+import { safeHttpUrl } from '../../lib/validate';
 
 const STATUSES = ['placed', 'confirmed', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'cancelled', 'pending_payment'];
 
@@ -253,8 +255,8 @@ export function OrderDetail() {
         <button className="btn-outline" onClick={() => downloadFile(`/admin/orders/${o._id}/invoice`, `invoice-${o.number}.pdf`)}>
           Invoice PDF
         </button>
-        {o.shipment?.labelUrl && (
-          <a className="btn-outline" href={o.shipment.labelUrl} target="_blank" rel="noreferrer">
+        {safeHttpUrl(o.shipment?.labelUrl) && (
+          <a className="btn-outline" href={safeHttpUrl(o.shipment?.labelUrl)!} target="_blank" rel="noopener noreferrer">
             Shipping label
           </a>
         )}
@@ -335,8 +337,8 @@ export function OrderDetail() {
               <div className="text-xs text-slate-500">
                 Shiprocket order {o.shipment.srOrderId} / shipment {o.shipment.shipmentId} · pickup {o.shipment.pickupScheduled ? 'scheduled' : 'not scheduled'}
               </div>
-              {o.shipment.trackingUrl && (
-                <a className="link text-xs" href={o.shipment.trackingUrl} target="_blank" rel="noreferrer">
+              {safeHttpUrl(o.shipment.trackingUrl) && (
+                <a className="link text-xs" href={safeHttpUrl(o.shipment.trackingUrl)!} target="_blank" rel="noopener noreferrer">
                   Public tracking page
                 </a>
               )}

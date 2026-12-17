@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, staggerStyle } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
-import { dateTime, inr, today } from '../../lib/format';
+import { dateTime, imgUrl, inr, today } from '../../lib/format';
 import type { Order, Quote } from '../../lib/types';
+import { staggerStyle } from '../../lib/uiHelpers';
 import { LocationPicker } from './Inventory';
 import { useLocations } from '../../lib/useLocations';
 
@@ -239,7 +240,7 @@ export function PosBilling() {
                     onClick={() => addHit(h)}
                   >
                     {h.image ? (
-                      <img src={h.image} alt="" className="h-10 w-10 rounded-lg border border-slate-200 object-cover" />
+                      <img src={imgUrl(h.image, 120)} alt="" className="h-10 w-10 rounded-lg border border-slate-200 object-cover" decoding="async" />
                     ) : (
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-400">
                         SKU
@@ -293,7 +294,7 @@ export function PosBilling() {
                       <tr key={c.sku}>
                         <td>
                           <div className="flex items-center gap-2.5">
-                            {c.image && <img src={c.image} alt="" className="h-9 w-9 rounded-lg border border-slate-200 object-cover" />}
+                            {c.image && <img src={imgUrl(c.image, 120)} alt="" className="h-9 w-9 rounded-lg border border-slate-200 object-cover" decoding="async" />}
                             <div>
                               <div className="font-semibold text-slate-900">{c.name}</div>
                               <div className="text-xs text-slate-400">

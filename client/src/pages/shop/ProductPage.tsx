@@ -9,6 +9,8 @@ import { useCart } from '../../lib/cart';
 import { date, imgUrl, inr, off } from '../../lib/format';
 import { getCachedOffers, getInitialOffers, type ShopOffer } from '../../lib/shopCache';
 import type { Product, Variant } from '../../lib/types';
+import { digitsOnly, PINCODE_RE } from '../../lib/validate';
+import { useWishlist } from '../../lib/wishlist';
 
 interface Review {
   _id: string;
@@ -25,6 +27,7 @@ export default function ProductPage() {
   const nav = useNavigate();
   const { user } = useAuth();
   const cart = useCart();
+  const { has, toggle } = useWishlist();
   const [data, setData] = useState<{ product: Product; breadcrumbs: { name: string; slug: string }[]; reviews: Review[]; related: Product[] } | null>(null);
   const [error, setError] = useState('');
   const [sel, setSel] = useState<Record<string, string>>({});
@@ -32,11 +35,14 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
   const [pin, setPin] = useState('');
   const [pinInfo, setPinInfo] = useState('');
+  const [checkingPin, setCheckingPin] = useState(false);
   const [msg, setMsg] = useState('');
-  const [wish, setWish] = useState(false);
   const [review, setReview] = useState({ rating: 5, title: '', comment: '' });
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [showReviews, setShowReviews] = useState(true);
   const buyingRef = useRef(false);
+  const wishBusyRef = useRef(false);
   const [offers, setOffers] = useState<ShopOffer[]>(getInitialOffers);
   useEffect(() => {
     let live = true;
@@ -65,11 +71,8 @@ export default function ProductPage() {
     };
   }, [slug]);
 
-  useEffect(() => {
-    if (user?.kind === 'customer' && data) api.get('/account/wishlist').then((r) => setWish(r.data.ids.includes(data.product._id)));
-  }, [user, data]);
-
   const p = data?.product;
+  const wish = has(p?._id);
   const variant = useMemo(() => p?.variants.find((v) => Object.entries(sel).every(([k, val]) => v.options?.[k] === val)) || (p?.variants.length === 1 ? p.variants[0] : undefined), [p, sel]);
 
   if (error) return <div className="mx-auto max-w-3xl p-8"><Alert>{error}</Alert></div>;
@@ -88,25 +91,57 @@ export default function ProductPage() {
     else setMsg('Added to cart');
   };
   const checkPin = async () => {
+    if (checkingPin) return;
+    if (!PINCODE_RE.test(pin)) {
+      setPinInfo('Enter a valid 6-digit Indian pincode');
+      return;
+    }
+    setCheckingPin(true);
     try {
       const r = await api.get(`/shop/pincode/${pin}`);
       setPinInfo(r.data.serviceable ? `Delivery in about ${r.data.estimatedDays} days${r.data.cod ? ' · Cash on Delivery available' : ''}` : 'Sorry, we do not deliver to this pincode yet');
     } catch (e) {
       setPinInfo(errorMessage(e));
+    } finally {
+      setCheckingPin(false);
     }
   };
   const toggleWish = async () => {
     if (user?.kind !== 'customer') return nav(`/login?next=/product/${p.slug}`);
-    const r = await api.post(`/account/wishlist/${p._id}`);
-    setWish(r.data.inWishlist);
+    if (wishBusyRef.current) return;
+    wishBusyRef.current = true;
+    try {
+      await toggle(p._id);
+    } finally {
+      wishBusyRef.current = false;
+    }
   };
   const submitReview = async () => {
+    if (submittingReview) return;
+    const title = review.title.trim();
+    const comment = review.comment.trim();
+    if (review.rating < 1 || review.rating > 5) {
+      setReviewFeedback({ kind: 'error', text: 'Select a rating between 1 and 5' });
+      return;
+    }
+    if (!title && !comment) {
+      setReviewFeedback({ kind: 'error', text: 'Please add a review title or comment' });
+      return;
+    }
+    if (title.length > 100 || comment.length > 2000) {
+      setReviewFeedback({ kind: 'error', text: 'Review exceeds maximum allowed length' });
+      return;
+    }
+    setSubmittingReview(true);
+    setReviewFeedback(null);
     try {
-      const r = await api.post('/account/reviews', { product: p._id, ...review });
-      setMsg(r.data.message);
+      const r = await api.post('/account/reviews', { product: p._id, rating: review.rating, title, comment });
+      setReviewFeedback({ kind: 'success', text: r.data.message });
       setReview({ rating: 5, title: '', comment: '' });
     } catch (e) {
-      setMsg(errorMessage(e));
+      setReviewFeedback({ kind: 'error', text: errorMessage(e) });
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -129,7 +164,7 @@ export default function ProductPage() {
         <div>
           <div className="md:sticky md:top-24">
             <div className="relative aspect-square overflow-hidden bg-white ring-1 ring-slate-200/70">
-              {p.images[img] && <img src={imgUrl(p.images[img], 1000)} alt={p.name} className="h-full w-full object-cover" decoding="async" />}
+              {p.images[img] && <img src={imgUrl(p.images[img], 1000)} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />}
               {p.images.length > 1 && (
                 <>
                   <button
@@ -261,9 +296,9 @@ export default function ProductPage() {
           <div className="mt-6 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
             <div className="label">Check Delivery Availability</div>
             <div className="flex gap-2">
-              <input className="input" placeholder="Enter pincode" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
-              <button className="btn-outline" onClick={checkPin} disabled={pin.length !== 6}>
-                Check
+              <input className="input" placeholder="Enter pincode" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(digitsOnly(e.target.value, 6))} />
+              <button className="btn-outline" onClick={checkPin} disabled={checkingPin || pin.length !== 6}>
+                {checkingPin ? 'Checking…' : 'Check'}
               </button>
             </div>
             {pinInfo && <div className="mt-2 text-sm">{pinInfo}</div>}
@@ -411,6 +446,7 @@ export default function ProductPage() {
                 <input
                   className="w-full border-0 border-b border-[#D8C7BC] bg-transparent px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
                   placeholder="Summarize your experience"
+                  maxLength={100}
                   value={review.title}
                   onChange={(e) => setReview({ ...review, title: e.target.value })}
                 />
@@ -421,15 +457,18 @@ export default function ProductPage() {
                 <textarea
                   className="w-full border-0 border-b border-[#D8C7BC] bg-transparent px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C6522C] focus:outline-none focus:ring-0"
                   rows={3}
+                  maxLength={2000}
                   placeholder="What did you like or dislike?"
                   value={review.comment}
                   onChange={(e) => setReview({ ...review, comment: e.target.value })}
                 />
               </div>
 
+              {reviewFeedback && <Alert kind={reviewFeedback.kind}>{reviewFeedback.text}</Alert>}
+
               <div>
-                <button type="button" className="btn-primary px-8 py-2.5 font-bold" onClick={submitReview}>
-                  Submit review
+                <button type="button" disabled={submittingReview} className="btn-primary px-8 py-2.5 font-bold disabled:opacity-60" onClick={submitReview}>
+                  {submittingReview ? 'Submitting…' : 'Submit review'}
                 </button>
               </div>
             </div>

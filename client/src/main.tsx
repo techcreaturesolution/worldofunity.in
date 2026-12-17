@@ -7,6 +7,7 @@ import './index.css';
 import { AuthProvider } from './lib/auth';
 import { CartProvider } from './lib/cart';
 import { ShopProvider } from './lib/settings';
+import { WishlistProvider } from './lib/wishlist';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <ShopProvider>
           <CartProvider>
-            <App />
+            <WishlistProvider>
+              <App />
+            </WishlistProvider>
           </CartProvider>
         </ShopProvider>
       </AuthProvider>

@@ -1,13 +1,30 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { Alert, Field, SuccessConfirmModal } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { digitsOnly, EMAIL_RE, validatePassword, validateRegister } from '../../lib/validate';
+
+/** Allows only relative in-app paths starting with a single slash (blocks protocol-relative or external URLs). */
+function safeNextPath(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return null;
+  try {
+    const parsed = new URL(trimmed, 'https://wou.invalid');
+    if (parsed.origin !== 'https://wou.invalid') return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
 
 function Box({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:py-14">
+      <ToastContainer position="top-right" autoClose={3000} newestOnTop closeOnClick pauseOnHover theme="light" />
       <div className="grid overflow-hidden rounded-3xl border border-[#E5D7CE] bg-white shadow-sm md:grid-cols-12">
         <div className="relative hidden flex-col justify-between overflow-hidden bg-[#C6522C] p-10 text-white md:col-span-5 md:flex">
           <div className="relative z-10">
@@ -63,6 +80,7 @@ export function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ name: string; dest: string } | null>(null);
+  const safeNext = safeNextPath(params.get('next'));
 
   useEffect(() => {
     if (!done) return;
@@ -72,16 +90,22 @@ export function Login() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    const cleanLogin = login.trim();
+    if (cleanLogin.length < 3 || !password) {
+      const msg = 'Enter your email/mobile and password';
+      setError(msg);
+      return;
+    }
     setBusy(true);
     setError('');
     const started = Date.now();
     try {
-      const r = await api.post('/auth/login', { login, password });
+      const r = await api.post('/auth/login', { login: cleanLogin, password });
       const remaining = Math.max(0, 3000 - (Date.now() - started));
       if (remaining > 0) await new Promise((res) => setTimeout(res, remaining));
       setSession(r.data.token, r.data.user);
-      const next = params.get('next');
-      const dest = next && next.startsWith('/') ? next : r.data.user.kind === 'staff' ? (r.data.user.permissions.includes('dashboard.view') ? '/admin' : '/admin/pos') : '/';
+      const dest = safeNext ?? (r.data.user.kind === 'staff' ? (r.data.user.permissions.includes('dashboard.view') ? '/admin' : '/admin/pos') : '/');
       setDone({ name: r.data.user.name, dest });
     } catch (err) {
       const msg = errorMessage(err);
@@ -123,7 +147,7 @@ export function Login() {
         <Link to="/forgot-password" className="font-medium text-slate-600 hover:text-[#C6522C] hover:underline">
           Forgot password?
         </Link>
-        <Link to={`/register${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`} className="font-semibold text-[#C6522C] hover:underline">
+        <Link to={`/register${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''}`} className="font-semibold text-[#C6522C] hover:underline">
           Create account →
         </Link>
       </div>
@@ -139,6 +163,7 @@ export function Register() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ name: string; dest: string } | null>(null);
+  const safeNext = safeNextPath(params.get('next'));
 
   useEffect(() => {
     if (!done) return;
@@ -148,16 +173,27 @@ export function Register() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    const err = validateRegister(form);
+    if (err) {
+      setError(err);
+      toast.error(err);
+      return;
+    }
     setBusy(true);
     setError('');
     const started = Date.now();
     try {
-      const r = await api.post('/auth/register', form);
+      const r = await api.post('/auth/register', {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        mobile: form.mobile.trim(),
+        password: form.password,
+      });
       const remaining = Math.max(0, 3000 - (Date.now() - started));
       if (remaining > 0) await new Promise((res) => setTimeout(res, remaining));
       setSession(r.data.token, r.data.user);
-      const next = params.get('next');
-      const dest = next && next.startsWith('/') ? next : '/';
+      const dest = safeNext ?? '/';
       setDone({ name: r.data.user.name, dest });
     } catch (err) {
       const msg = errorMessage(err);
@@ -180,17 +216,25 @@ export function Register() {
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name">
-            <input className="input" placeholder="e.g. Nikunj Vaghela" {...f('name')} required />
+            <input className="input" placeholder="e.g. Nikunj Vaghela" minLength={2} maxLength={80} {...f('name')} required />
           </Field>
           <Field label="Mobile">
-            <input className="input" placeholder="10-digit mobile" maxLength={10} {...f('mobile')} required />
+            <input
+              className="input"
+              placeholder="10-digit mobile"
+              inputMode="numeric"
+              maxLength={10}
+              value={form.mobile}
+              onChange={(e) => setForm({ ...form, mobile: digitsOnly(e.target.value, 10) })}
+              required
+            />
           </Field>
         </div>
         <Field label="Email">
           <input className="input" type="email" placeholder="you@example.com" {...f('email')} required />
         </Field>
         <Field label="Password" hint="At least 8 characters">
-          <input className="input" type="password" placeholder="Create a strong password" {...f('password')} required />
+          <input className="input" type="password" placeholder="Create a strong password" minLength={8} maxLength={100} {...f('password')} required />
         </Field>
         {error && <Alert>{error}</Alert>}
         <button className="btn-primary w-full py-3 text-sm font-bold" disabled={busy}>
@@ -206,7 +250,7 @@ export function Register() {
       </form>
       <div className="mt-5 border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-[#C6522C] hover:underline">
+        <Link to={`/login${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''}`} className="font-semibold text-[#C6522C] hover:underline">
           Sign in
         </Link>
       </div>
@@ -217,15 +261,29 @@ export function Register() {
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const [devToken, setDevToken] = useState('');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setErr('Enter a valid email address');
+      setMsg('');
+      return;
+    }
+    setBusy(true);
+    setErr('');
     try {
-      const r = await api.post('/auth/forgot-password', { email });
+      const r = await api.post('/auth/forgot-password', { email: cleanEmail });
       setMsg(r.data.message);
       setDevToken(r.data.devToken || '');
-    } catch (err) {
-      setMsg(errorMessage(err));
+    } catch (error) {
+      setErr(errorMessage(error));
+      setMsg('');
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -234,6 +292,7 @@ export function ForgotPassword() {
         <Field label="Registered email">
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
+        {err && <Alert>{err}</Alert>}
         {msg && <Alert kind="info">{msg}</Alert>}
         {devToken && (
           <Alert kind="warn">
@@ -243,7 +302,9 @@ export function ForgotPassword() {
             </Link>
           </Alert>
         )}
-        <button className="btn-primary w-full">Send reset link</button>
+        <button className="btn-primary w-full" disabled={busy}>
+          {busy ? 'Sending…' : 'Send reset link'}
+        </button>
       </form>
     </Box>
   );
@@ -254,23 +315,41 @@ export function ResetPassword() {
   const nav = useNavigate();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    const token = params.get('token') || '';
+    if (token.length < 10) {
+      setError('This reset link is invalid or has expired');
+      return;
+    }
+    const pwErr = validatePassword(password);
+    if (pwErr) {
+      setError(pwErr);
+      return;
+    }
+    setBusy(true);
+    setError('');
     try {
-      await api.post('/auth/reset-password', { token: params.get('token'), password });
+      await api.post('/auth/reset-password', { token, password });
       nav('/login');
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <Box title="Choose a new password">
       <form onSubmit={submit} className="space-y-3">
         <Field label="New password" hint="At least 8 characters">
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input className="input" type="password" minLength={8} maxLength={100} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {error && <Alert>{error}</Alert>}
-        <button className="btn-primary w-full">Update password</button>
+        <button className="btn-primary w-full" disabled={busy}>
+          {busy ? 'Updating…' : 'Update password'}
+        </button>
       </form>
     </Box>
   );

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { imgUrl, inr, off } from '../lib/format';
 import type { Product } from '../lib/types';
+import { useWishlist } from '../lib/wishlist';
 import Icon from './Icon';
 
 type CardProduct = Pick<Product, 'name' | 'slug' | 'images' | 'variants' | 'ratingAvg' | 'ratingCount'> & { _id?: string; inStock?: boolean; brand?: Product['brand']; optionNames?: string[] };
@@ -14,17 +14,17 @@ export default function ProductCard({ p }: { p: CardProduct }) {
   const discount = v ? off(v.mrp, v.price) : 0;
   const { user } = useAuth();
   const cart = useCart();
+  const { has, toggle } = useWishlist();
   const nav = useNavigate();
-  const [wish, setWish] = useState(false);
   const [added, setAdded] = useState(false);
+  const wish = has(p._id);
   const single = p.variants.length === 1 && !(p.optionNames || []).length;
   const brand = p.brand && typeof p.brand === 'object' ? p.brand.name : '';
 
   const toggleWish = async (e: React.MouseEvent) => {
     e.preventDefault();
     if (user?.kind !== 'customer' || !p._id) return nav(`/login?next=/product/${p.slug}`);
-    const r = await api.post(`/account/wishlist/${p._id}`);
-    setWish(r.data.inWishlist);
+    await toggle(p._id);
   };
   const quickAdd = (e: React.MouseEvent) => {
     e.preventDefault();

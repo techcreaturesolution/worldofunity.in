@@ -19,6 +19,14 @@ export interface ListingResult {
   priceRange: { min: number; max: number };
 }
 
+export interface ShopStore {
+  _id: string;
+  name: string;
+  code: string;
+  phone: string;
+  address: { line1: string; line2: string; city: string; state: string; pincode: string };
+}
+
 export const HOME_CACHE_KEY = 'wou_home_cache';
 const META_TTL_MS = 300_000;
 const LISTING_TTL_MS = 60_000;
@@ -82,6 +90,11 @@ export function seedHomeMeta(offers: ShopOffer[], brands: Brand[]) {
   offersCache.seed(offers);
   brandsCache.seed(brands);
 }
+
+const storesCache = createResourceCache<ShopStore[]>(META_TTL_MS, () => null);
+export const getInitialStores = (): ShopStore[] | null => storesCache.peek();
+export const getCachedStores = (): Promise<ShopStore[]> =>
+  storesCache.get(() => api.get('/shop/stores').then((r) => r.data.stores as ShopStore[]));
 
 const listingCache = new Map<string, { data: ListingResult; at: number }>();
 

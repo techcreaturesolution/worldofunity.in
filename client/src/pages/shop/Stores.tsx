@@ -2,28 +2,30 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import { Loading } from '../../components/ui';
-import { api } from '../../lib/api';
 import { useShop } from '../../lib/settings';
-
-interface Store {
-  _id: string;
-  name: string;
-  code: string;
-  phone: string;
-  address: { line1: string; line2: string; city: string; state: string; pincode: string };
-}
+import { getCachedStores, getInitialStores, type ShopStore } from '../../lib/shopCache';
+import { digitsOnly, safeHttpUrl } from '../../lib/validate';
 
 const OFFICE_ADDRESS = 'Near Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
 const MAPS_QUERY = encodeURIComponent('Unity Food Court, Mota Chiloda, Gandhinagar, Gujarat 382355');
 
 export default function Stores() {
   const { settings } = useShop();
-  const [stores, setStores] = useState<Store[] | null>(null);
+  const [stores, setStores] = useState<ShopStore[] | null>(getInitialStores);
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [sent, setSent] = useState(false);
+  const igUrl = safeHttpUrl(settings?.social?.instagram);
+  const fbUrl = safeHttpUrl(settings?.social?.facebook);
+  const waDigits = settings?.social?.whatsapp ? digitsOnly(settings.social.whatsapp, 15) : '';
 
   useEffect(() => {
-    api.get('/shop/stores').then((r) => setStores(r.data.stores));
+    let live = true;
+    getCachedStores()
+      .then((list) => live && setStores(list))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
 
   const handleSubmit = (e: FormEvent) => {
@@ -41,6 +43,8 @@ export default function Stores() {
             src="/Gemini_Generated_Image_fbo70gfbo70gfbo7.webp"
             alt="Contact World Of Unity"
             className="absolute inset-0 h-full w-full object-cover object-center"
+            fetchPriority="high"
+            decoding="async"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/15" />
 
@@ -101,8 +105,8 @@ export default function Stores() {
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Social network</div>
                 <div className="mt-2.5 flex items-center gap-3 text-slate-700">
-                  {settings?.social?.instagram && (
-                    <a href={settings.social.instagram} target="_blank" rel="noreferrer" className="hover:text-[#C6522C]" aria-label="Instagram">
+                  {igUrl && (
+                    <a href={igUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#C6522C]" aria-label="Instagram">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-4 w-4">
                         <rect x="3" y="3" width="18" height="18" rx="5" />
                         <circle cx="12" cy="12" r="4" />
@@ -110,24 +114,24 @@ export default function Stores() {
                       </svg>
                     </a>
                   )}
-                  {settings?.social?.facebook && (
-                    <a href={settings.social.facebook} target="_blank" rel="noreferrer" className="hover:text-[#C6522C]" aria-label="Facebook">
+                  {fbUrl && (
+                    <a href={fbUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#C6522C]" aria-label="Facebook">
                       <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
                         <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V5c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H8v3h2.3v8h3.2Z" />
                       </svg>
                     </a>
                   )}
-                  {settings?.social?.whatsapp && (
+                  {waDigits && (
                     <a
-                      href={`https://wa.me/${settings.social.whatsapp.replace(/\D/g, '')}`}
+                      href={`https://wa.me/${waDigits}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="text-xs font-semibold hover:text-[#C6522C]"
                     >
                       WhatsApp
                     </a>
                   )}
-                  {!settings?.social?.instagram && !settings?.social?.facebook && !settings?.social?.whatsapp && (
+                  {!igUrl && !fbUrl && !waDigits && (
                     <span className="text-xs text-slate-500">World Of Unity</span>
                   )}
                 </div>
