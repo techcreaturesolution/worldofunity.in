@@ -7,7 +7,7 @@ import { useShop } from '../../lib/settings';
 import { getCachedStores, getInitialStores, type ShopStore } from '../../lib/shopCache';
 import { digitsOnly, EMAIL_RE, safeHttpUrl } from '../../lib/validate';
 
-const FALLBACK_ADDRESS = 'Near Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
+const FALLBACK_ADDRESS = 'Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
 const MAPS_QUERY = encodeURIComponent('Unity Food Court, Mota Chiloda, Gandhinagar, Gujarat 382355');
 
 export default function Stores() {
@@ -15,7 +15,6 @@ export default function Stores() {
   const supportEmail = settings?.email?.trim() || 'worldofunity25@gmail.com';
   const supportPhone = settings?.phone?.trim() || '+91 94268 01194';
   const officeAddress = settings?.address?.trim() || FALLBACK_ADDRESS;
-  const mapsQuery = settings?.address?.trim() ? encodeURIComponent(settings.address.trim()) : MAPS_QUERY;
   const [stores, setStores] = useState<ShopStore[] | null>(getInitialStores);
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [sending, setSending] = useState(false);
@@ -246,7 +245,7 @@ export default function Stores() {
       <section id="contact-us-map" className="w-full scroll-mt-24 overflow-hidden border-y border-[#E5D7CE] bg-white">
         <iframe
           title="World Of Unity Location"
-          src={`https://maps.google.com/maps?q=${mapsQuery}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
+          src={`https://maps.google.com/maps?q=${MAPS_QUERY}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
           className="h-80 w-full border-0 md:h-[420px]"
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"

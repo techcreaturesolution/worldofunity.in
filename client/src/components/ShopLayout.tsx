@@ -326,27 +326,15 @@ export default function ShopLayout() {
 
       <footer className="relative bg-night-900 text-white/75">
         <div className="mx-auto max-w-7xl px-4 pt-12 pb-8">
-          {/* Top Row: Logo + Description */}
-          <div className="grid items-center gap-6 border-b border-white/10 pb-10 md:grid-cols-[260px_1fr]">
-            <Link to="/" className="inline-block">
-              <img src={settings?.logo ? imgUrl(settings.logo, 320) : '/logo-png.webp'} alt={storeName} className="h-14 w-auto object-contain brightness-0 invert" loading="lazy" decoding="async" />
-            </Link>
-            <p className="max-w-3xl text-sm leading-relaxed text-white/75">
-              {settings?.tagline?.trim() ||
-                'World Of Unity is your one-stop online shopping destination for fashion, kids wear, footwear, toys, jewelry, perfumes, and lifestyle products. We provide quality products at affordable prices with trusted service and secure shopping.'}
-            </p>
-          </div>
-
-          {/* Bottom Grid */}
-          <div className="grid gap-8 pt-10 text-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1.1fr_1fr_1.4fr]">
-            <div>
-              <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-[#E86D43]">
-                Fashion &amp;
-                <br />
-                Lifestyle for
-                <br />
-                Everyone
-              </h2>
+          <div className="grid gap-8 text-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1.1fr_1fr_1.4fr]">
+            <div className="space-y-4">
+              <Link to="/" className="inline-block">
+                <img src={settings?.logo ? imgUrl(settings.logo, 320) : '/logo-png.webp'} alt={storeName} className="h-14 w-auto object-contain brightness-0 invert" loading="lazy" decoding="async" />
+              </Link>
+              <p className="max-w-xs text-sm leading-relaxed text-white/75">
+                {settings?.tagline?.trim() ||
+                  'World Of Unity is your one-stop online shopping destination for fashion, kids wear, footwear, toys, jewelry, perfumes, and lifestyle products.'}
+              </p>
             </div>
 
             <div>
