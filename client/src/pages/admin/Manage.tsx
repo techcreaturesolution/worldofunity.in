@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, Stars } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { useShop } from '../../lib/settings';
 import { date, dateTime, imgUrl, INDIAN_STATES, inr, label, today } from '../../lib/format';
 import type { Category, Location } from '../../lib/types';
 import { staggerStyle } from '../../lib/uiHelpers';
@@ -844,8 +845,10 @@ export function Roles() {
 type Json = any;
 
 export function SettingsPage() {
+  const { refreshShop } = useShop();
   const [s, setS] = useState<Json>(null);
   const [providers, setProviders] = useState<Json>(null);
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   useEffect(() => {
     api.get('/admin/settings').then((r) => (setS(r.data.settings), setProviders(r.data.providers)));
@@ -853,13 +856,18 @@ export function SettingsPage() {
   if (!s) return <Loading />;
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     const { _id: _a, createdAt: _b, updatedAt: _c, __v: _d, ...body } = s;
     try {
       const r = await api.put('/admin/settings', body);
       setS(r.data.settings);
+      await refreshShop();
       setMsg({ kind: 'success', text: 'Settings saved' });
     } catch (err) {
       setMsg({ kind: 'error', text: errorMessage(err) });
+    } finally {
+      setSaving(false);
     }
   };
   const t = (k: string) => ({ value: s[k] ?? '', onChange: (e: { target: { value: string } }) => setS({ ...s, [k]: e.target.value }) });
@@ -873,7 +881,9 @@ export function SettingsPage() {
   return (
     <form onSubmit={save} className="space-y-6">
       <PageTitle title="Store settings">
-        <button className="btn-primary px-5">Save settings</button>
+        <button className="btn-primary px-5 disabled:opacity-60" disabled={saving}>
+          {saving ? 'Saving…' : 'Save settings'}
+        </button>
       </PageTitle>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
 

@@ -38,6 +38,16 @@ export default function ShopLayout() {
   const headerRef = useRef<HTMLElement>(null);
   const roots = categories.filter((c) => !c.parent && c.showInMenu !== false);
   const children = (id: string) => categories.filter((c) => c.parent === id);
+  const storeName = settings?.storeName?.trim() || 'World of Unity';
+  const supportEmail = settings?.email?.trim() || 'worldofunity25@gmail.com';
+  const supportPhone = settings?.phone?.trim() || '+91 94268 01194';
+  const storeAddress =
+    settings?.address?.trim() || 'Near Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
+  const catLink = (name: string) => {
+    const clean = name.trim().toLowerCase();
+    const hit = categories.find((c) => c.name.trim().toLowerCase() === clean || c.slug.replace(/-/g, ' ') === clean);
+    return hit ? `/category/${hit.slug}` : `/search?q=${encodeURIComponent(name)}`;
+  };
 
   useEffect(() => {
     const h = () => {
@@ -111,7 +121,7 @@ export default function ShopLayout() {
                 Shop
               </NavLink>
               <NavLink to="/search?sort=popular" onMouseEnter={prefetch.shop} onClick={close} className="nav-link-rtl py-1 transition hover:opacity-80">
-                Compare
+                Trending
               </NavLink>
               <NavLink to="/page/about" onMouseEnter={prefetch.about} onClick={close} className={({ isActive }) => `nav-link-rtl py-1 transition hover:opacity-80 ${isActive ? 'nav-link-active font-semibold' : ''}`}>
                 About us
@@ -301,7 +311,7 @@ export default function ShopLayout() {
         <div className="mx-auto grid max-w-7xl gap-4 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4">
           {[
             ['truck', 'Fast delivery', 'Shipped by trusted courier partners'],
-            ['cash', 'Cash on Delivery', 'Pay when your order arrives'],
+            ['tag', 'Authentic quality', 'Curated fashion & lifestyle styles'],
             ['return', 'Easy returns', `${settings?.returnWindowDays ?? 7} days, no questions asked`],
             ['shield', 'Secure payments', 'UPI, cards & net banking via Razorpay'],
           ].map(([icon, title, sub]) => (
@@ -319,14 +329,15 @@ export default function ShopLayout() {
       </section>
 
       <footer className="relative bg-night-900 text-white/75">
-        <div className="mx-auto max-w-7xl px-4 py-12">
+        <div className="mx-auto max-w-7xl px-4 pt-12 pb-8">
           {/* Top Row: Logo + Description */}
           <div className="grid items-center gap-6 border-b border-white/10 pb-10 md:grid-cols-[260px_1fr]">
             <Link to="/" className="inline-block">
-              <img src={settings?.logo ? imgUrl(settings.logo, 320) : '/logo-png.webp'} alt={settings?.storeName || 'World of Unity'} className="h-14 w-auto object-contain brightness-0 invert" loading="lazy" decoding="async" />
+              <img src={settings?.logo ? imgUrl(settings.logo, 320) : '/logo-png.webp'} alt={storeName} className="h-14 w-auto object-contain brightness-0 invert" loading="lazy" decoding="async" />
             </Link>
             <p className="max-w-3xl text-sm leading-relaxed text-white/75">
-              World Of Unity is your one-stop online shopping destination for fashion, kids wear, footwear, toys, jewelry, perfumes, and lifestyle products. We provide quality products at affordable prices with trusted service and secure shopping.
+              {settings?.tagline?.trim() ||
+                'World Of Unity is your one-stop online shopping destination for fashion, kids wear, footwear, toys, jewelry, perfumes, and lifestyle products. We provide quality products at affordable prices with trusted service and secure shopping.'}
             </p>
           </div>
 
@@ -347,7 +358,7 @@ export default function ShopLayout() {
               <ul className="space-y-2.5">
                 {['New Born Wear', 'Toys', 'Kids Wear', 'Perfume', 'Handloom Items'].map((item) => (
                   <li key={item}>
-                    <Link to={`/search?q=${encodeURIComponent(item)}`} className="transition hover:text-white">
+                    <Link to={catLink(item)} className="transition hover:text-white">
                       {item}
                     </Link>
                   </li>
@@ -356,11 +367,11 @@ export default function ShopLayout() {
             </div>
 
             <div>
-              <div className="mb-3.5 text-base font-bold text-white">Womans</div>
+              <div className="mb-3.5 text-base font-bold text-white">Women&apos;s</div>
               <ul className="space-y-2.5">
                 {['Ladies Wear', 'Ladies Footwear', 'Imitation Jewellery', 'Hair Accessories', 'Purse'].map((item) => (
                   <li key={item}>
-                    <Link to={`/search?q=${encodeURIComponent(item)}`} className="transition hover:text-white">
+                    <Link to={catLink(item)} className="transition hover:text-white">
                       {item}
                     </Link>
                   </li>
@@ -373,10 +384,11 @@ export default function ShopLayout() {
               <ul className="space-y-2.5">
                 {[
                   ['/page/about', 'About Us'],
-                  ['/stores', 'Contact us'],
-                  ['/page/privacy', 'Privacy Policy'],
-                  ['/page/terms', 'Terms & Condition'],
+                  ['/stores', 'Contact Us'],
+                  ['/page/shipping', 'Shipping Policy'],
                   ['/page/returns', 'Refund & Returns'],
+                  ['/page/privacy', 'Privacy Policy'],
+                  ['/page/terms', 'Terms & Conditions'],
                 ].map(([to, text]) => (
                   <li key={to}>
                     <Link to={to} className="transition hover:text-white">
@@ -392,21 +404,26 @@ export default function ShopLayout() {
               <div className="space-y-2.5 text-sm leading-relaxed text-white/75">
                 <div>
                   Email:{' '}
-                  <a href="mailto:worldofunity25@gmail.com" className="hover:text-white">
-                    worldofunity25@gmail.com
+                  <a href={`mailto:${supportEmail}`} className="hover:text-white">
+                    {supportEmail}
                   </a>
                 </div>
                 <div>
                   Call Us:{' '}
-                  <a href="tel:+919426801194" className="hover:text-white">
-                    +91 94268 01194
+                  <a href={`tel:${supportPhone.replace(/[^\d+]/g, '')}`} className="hover:text-white">
+                    {supportPhone}
                   </a>
                 </div>
-                <p className="pt-1 text-white/65">
-                  Near Unity Food Court , PitruVandan Premises , Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat- 382355
-                </p>
+                <p className="pt-1 text-white/65">{storeAddress}</p>
               </div>
             </div>
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/55">
+            <span>
+              © {new Date().getFullYear()} {storeName}. All rights reserved.
+            </span>
+            <span>Secure online payments · UPI · Cards · Net Banking · Razorpay</span>
           </div>
         </div>
 

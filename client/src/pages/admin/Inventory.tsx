@@ -288,26 +288,126 @@ export function Transfers() {
   const all = useLocations();
   const [list, setList] = useState<Transfer[] | null>(null);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ from: '', to: '', note: '', lines: '' });
+  const [form, setForm] = useState({ from: '', to: '', note: '' });
+  const [picked, setPicked] = useState<Record<string, number>>({});
+  const [itemSearch, setItemSearch] = useState('');
+  const [stockData, setStockData] = useState<{ loc: string; items: StockRow[] } | null>(null);
+  const [stockErr, setStockErr] = useState<{ loc: string; msg: string } | null>(null);
+  const [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState('');
   const load = () => api.get('/admin/inventory/transfers').then((r) => setList(r.data.items));
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    if (!open || !form.from) return;
+    let live = true;
+    api
+      .get(`/admin/inventory/stock?location=${encodeURIComponent(form.from)}&limit=500`)
+      .then((r) => {
+        if (!live) return;
+        const inStock = (r.data.items as StockRow[]).filter((item) => item.qty > 0);
+        setStockData({ loc: form.from, items: inStock });
+        setStockErr(null);
+      })
+      .catch((err) => {
+        if (!live) return;
+        setStockErr({ loc: form.from, msg: errorMessage(err) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, form.from]);
+
+  const sourceStock = stockData?.loc === form.from ? stockData.items : null;
+  const stockError = stockErr?.loc === form.from ? stockErr.msg : '';
+  const loadingStock = open && Boolean(form.from) && sourceStock === null && !stockError;
+
+  const openModal = () => {
+    const first = all[0]?._id || '';
+    const second = all.find((l) => l._id !== first)?._id || '';
+    setError('');
+    setForm({ from: first, to: second, note: '' });
+    setPicked({});
+    setItemSearch('');
+    setStockData(null);
+    setStockErr(null);
+    setOpen(true);
+  };
+
+  const changeFrom = (nextFrom: string) => {
+    setPicked({});
+    setItemSearch('');
+    setStockData(null);
+    setStockErr(null);
+    setError('');
+    setForm((prev) => ({
+      ...prev,
+      from: nextFrom,
+      to: prev.to === nextFrom ? all.find((l) => l._id !== nextFrom)?._id || '' : prev.to,
+    }));
+  };
+
+  const toggleItem = (item: StockRow) => {
+    setPicked((prev) => {
+      if (prev[item.sku]) {
+        const next = { ...prev };
+        delete next[item.sku];
+        return next;
+      }
+      return { ...prev, [item.sku]: 1 };
+    });
+  };
+
+  const setItemQty = (item: StockRow, rawQty: number) => {
+    setPicked((prev) => {
+      if (!Number.isFinite(rawQty) || rawQty <= 0) {
+        const next = { ...prev };
+        delete next[item.sku];
+        return next;
+      }
+      const clamped = Math.min(item.qty, Math.floor(rawQty));
+      return { ...prev, [item.sku]: clamped };
+    });
+  };
+
+  const selectedEntries = Object.entries(picked).filter(([, qty]) => qty > 0);
+  const totalUnits = selectedEntries.reduce((s, [, qty]) => s + qty, 0);
+  const filteredStock = (sourceStock || []).filter((item) => {
+    const q = itemSearch.trim().toLowerCase();
+    if (!q) return true;
+    return item.name.toLowerCase().includes(q) || item.sku.toLowerCase().includes(q) || item.barcode?.toLowerCase().includes(q);
+  });
+
   const create = async (e: FormEvent) => {
     e.preventDefault();
-    const items = form.lines
-      .split('\n')
-      .map((l) => l.split(/[,\s]+/).filter(Boolean))
-      .filter((p) => p.length >= 2)
-      .map(([sku, qty]) => ({ sku, qty: Number(qty) }));
+    if (dispatching) return;
+    if (!form.from || !form.to) {
+      setError('Select both source and destination locations');
+      return;
+    }
+    if (form.from === form.to) {
+      setError('Source and destination locations must be different');
+      return;
+    }
+    if (!selectedEntries.length) {
+      setError('Select at least one item and quantity to transfer');
+      return;
+    }
+    setDispatching(true);
+    setError('');
     try {
-      await api.post('/admin/inventory/transfers', { from: form.from, to: form.to, note: form.note, items });
+      const items = selectedEntries.map(([sku, qty]) => ({ sku, qty }));
+      await api.post('/admin/inventory/transfers', { from: form.from, to: form.to, note: form.note.trim(), items });
       setOpen(false);
-      setForm({ from: '', to: '', note: '', lines: '' });
+      setPicked({});
+      setForm({ from: '', to: '', note: '' });
       load();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setDispatching(false);
     }
   };
   const act = async (t: Transfer, action: 'receive' | 'cancel') => {
@@ -322,7 +422,7 @@ export function Transfers() {
   return (
     <div>
       <PageTitle title="Stock transfers">
-        <button className="btn-primary" onClick={() => (setError(''), setForm({ ...form, from: all[0]?._id || '', to: all[1]?._id || '' }), setOpen(true))}>
+        <button className="btn-primary" onClick={openModal}>
           New transfer
         </button>
       </PageTitle>
@@ -382,36 +482,169 @@ export function Transfers() {
         </table>
         {!list.length && <Empty>No transfers yet.</Empty>}
       </div>
-      <Modal title="New stock transfer" open={open} onClose={() => setOpen(false)}>
-        <form onSubmit={create} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="From">
-              <select className="input" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })}>
+      <Modal title="New stock transfer" open={open} onClose={() => setOpen(false)} wide>
+        <form onSubmit={create} className="space-y-4">
+          <div className="grid gap-3 rounded-2xl border border-[#E5D7CE] bg-[#FAF3EF]/60 p-3.5 sm:grid-cols-2">
+            <Field label="From (Source)">
+              <select className="input bg-white" value={form.from} onChange={(e) => changeFrom(e.target.value)}>
                 {all.map((l) => (
                   <option key={l._id} value={l._id}>
-                    {l.name}
+                    {l.name} ({l.code})
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="To">
-              <select className="input" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })}>
+            <Field label="To (Destination)">
+              <select className="input bg-white" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })}>
                 {all.map((l) => (
-                  <option key={l._id} value={l._id}>
-                    {l.name}
+                  <option key={l._id} value={l._id} disabled={l._id === form.from}>
+                    {l.name} ({l.code})
                   </option>
                 ))}
               </select>
             </Field>
           </div>
-          <Field label="Items: one per line as SKU, qty" hint="Stock leaves the source now and arrives when the destination clicks Receive.">
-            <textarea className="input font-mono" rows={6} placeholder={'WOU-TS-BLK-M, 5\nWOU-KD-24, 2'} value={form.lines} onChange={(e) => setForm({ ...form, lines: e.target.value })} />
+
+          <div className="rounded-2xl border border-slate-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-700">Select stock to transfer</div>
+                <div className="text-[11px] text-slate-500">
+                  {sourceStock ? `${sourceStock.length} item(s) available at source` : 'Loading source inventory…'}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  className="input w-48 py-1.5 text-xs sm:w-60"
+                  placeholder="Search product or SKU…"
+                  value={itemSearch}
+                  onChange={(e) => setItemSearch(e.target.value)}
+                />
+                {selectedEntries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPicked({})}
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#C6522C] hover:bg-[#FAF3EF]"
+                  >
+                    Clear ({selectedEntries.length})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {loadingStock ? (
+              <div className="py-10">
+                <Loading />
+              </div>
+            ) : stockError ? (
+              <div className="p-4">
+                <Alert>{stockError}</Alert>
+              </div>
+            ) : !filteredStock.length ? (
+              <div className="py-10 text-center text-sm text-slate-500">
+                {sourceStock?.length ? 'No matching items in this store.' : 'No stock available at the selected source location.'}
+              </div>
+            ) : (
+              <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                {filteredStock.map((item) => {
+                  const qty = picked[item.sku] || 0;
+                  const checked = qty > 0;
+                  const optText = Object.values(item.options || {}).join(' / ');
+                  return (
+                    <div
+                      key={item.sku}
+                      className={`flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition ${
+                        checked ? 'bg-[#FAF3EF]/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 shrink-0 accent-[#C6522C]"
+                          checked={checked}
+                          onChange={() => toggleItem(item)}
+                        />
+                        {item.image ? (
+                          <img src={imgUrl(item.image, 100)} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover" loading="lazy" decoding="async" />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-400">
+                            IMG
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-slate-900">
+                            {item.name}
+                            {optText && <span className="ml-1.5 text-xs font-normal text-slate-500">({optText})</span>}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="font-mono">{item.sku}</span>
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              Avail: {item.qty}
+                            </span>
+                          </div>
+                        </div>
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Transfer qty</span>
+                        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5">
+                          <button
+                            type="button"
+                            aria-label="Decrease quantity"
+                            disabled={qty <= 0}
+                            onClick={() => setItemQty(item, qty - 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            min={0}
+                            max={item.qty}
+                            value={qty || ''}
+                            placeholder="0"
+                            onChange={(e) => setItemQty(item, Number(e.target.value))}
+                            className="w-12 bg-transparent text-center text-sm font-bold text-slate-900 outline-none"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Increase quantity"
+                            disabled={qty >= item.qty}
+                            onClick={() => setItemQty(item, qty + 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs">
+              <span className="text-slate-500">Stock leaves the source now and arrives when the destination clicks Receive.</span>
+              <span className="font-bold text-slate-900">
+                Selected: {selectedEntries.length} item(s) · {totalUnits} unit(s)
+              </span>
+            </div>
+          </div>
+
+          <Field label="Note (optional)">
+            <input className="input" placeholder="Reason or reference for this transfer..." value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </Field>
-          <Field label="Note">
-            <input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-          </Field>
+
           {error && <Alert>{error}</Alert>}
-          <button className="btn-primary">Dispatch</button>
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3">
+            <button type="button" className="btn-outline" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+            <button className="btn-primary px-6" disabled={dispatching || !selectedEntries.length || !form.from || !form.to || form.from === form.to}>
+              {dispatching ? 'Dispatching…' : `Dispatch${totalUnits ? ` (${totalUnits} units)` : ''}`}
+            </button>
+          </div>
         </form>
       </Modal>
     </div>
@@ -516,6 +749,7 @@ export function Locations() {
   const [edit, setEdit] = useState<typeof emptyLoc | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState('');
+  const [togglingId, setTogglingId] = useState('');
   const [pageError, setPageError] = useState('');
   const [error, setError] = useState('');
   const load = () => api.get('/admin/inventory/locations').then((r) => setList(r.data.locations));
@@ -536,18 +770,43 @@ export function Locations() {
       setUploading(false);
     }
   };
+  const locPayload = (src: typeof emptyLoc, isActiveOverride?: boolean) => {
+    const { _id: _, ...body } = src;
+    return {
+      ...body,
+      ...(isActiveOverride !== undefined ? { isActive: isActiveOverride } : {}),
+      address: { line1: body.address.line1, line2: body.address.line2, city: body.address.city, state: body.address.state, pincode: body.address.pincode },
+    };
+  };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!edit) return;
-    const { _id, ...body } = edit;
-    const clean = { ...body, address: { line1: body.address.line1, line2: body.address.line2, city: body.address.city, state: body.address.state, pincode: body.address.pincode } };
+    const clean = locPayload(edit);
     try {
-      if (_id) await api.put(`/admin/inventory/locations/${_id}`, clean);
+      if (edit._id) await api.put(`/admin/inventory/locations/${edit._id}`, clean);
       else await api.post('/admin/inventory/locations', clean);
       setEdit(null);
       load();
     } catch (err) {
       setError(errorMessage(err));
+    }
+  };
+  const toggleActive = async () => {
+    if (!edit?._id || togglingId) return;
+    if (edit.fulfilsOnline && edit.isActive) {
+      setError('Select another location to ship online orders before marking this inactive');
+      return;
+    }
+    setTogglingId(edit._id);
+    setError('');
+    try {
+      await api.put(`/admin/inventory/locations/${edit._id}`, locPayload(edit, !edit.isActive));
+      setEdit(null);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setTogglingId('');
     }
   };
   const del = async (loc: Location) => {
@@ -786,17 +1045,31 @@ export function Locations() {
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-4">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3 sm:col-span-2 lg:col-span-4">
+              <div className="flex flex-wrap items-center gap-2">
                 {edit._id && !edit.fulfilsOnline && (
-                  <button
-                    type="button"
-                    disabled={deletingId === edit._id}
-                    className="btn-outline text-red-600 hover:bg-red-50 disabled:opacity-50"
-                    onClick={() => del(edit as Location)}
-                  >
-                    {deletingId === edit._id ? 'Deleting…' : 'Delete location'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={togglingId === edit._id}
+                      className={`btn-outline disabled:opacity-50 ${
+                        edit.isActive
+                          ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
+                          : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                      }`}
+                      onClick={toggleActive}
+                    >
+                      {togglingId === edit._id ? 'Updating…' : edit.isActive ? 'Mark inactive' : 'Mark active'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === edit._id}
+                      className="btn-outline text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      onClick={() => del(edit as Location)}
+                    >
+                      {deletingId === edit._id ? 'Deleting…' : 'Delete location'}
+                    </button>
+                  </>
                 )}
               </div>
               <div className="flex items-center gap-2.5">

@@ -44,7 +44,7 @@ function Box({ title, subtitle, children }: { title: string; subtitle?: string; 
               'Track every order and courier update',
               'Save addresses for one-tap checkout',
               'Wishlist and exclusive member coupons',
-              'Cash on Delivery and easy returns',
+              'Fast delivery and easy returns across India',
             ].map((item) => (
               <li key={item} className="flex items-center gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">

@@ -1,18 +1,25 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
-import { Loading } from '../../components/ui';
+import { Alert, Loading } from '../../components/ui';
+import { api, errorMessage } from '../../lib/api';
 import { useShop } from '../../lib/settings';
 import { getCachedStores, getInitialStores, type ShopStore } from '../../lib/shopCache';
-import { digitsOnly, safeHttpUrl } from '../../lib/validate';
+import { digitsOnly, EMAIL_RE, safeHttpUrl } from '../../lib/validate';
 
-const OFFICE_ADDRESS = 'Near Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
+const FALLBACK_ADDRESS = 'Near Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
 const MAPS_QUERY = encodeURIComponent('Unity Food Court, Mota Chiloda, Gandhinagar, Gujarat 382355');
 
 export default function Stores() {
   const { settings } = useShop();
+  const supportEmail = settings?.email?.trim() || 'worldofunity25@gmail.com';
+  const supportPhone = settings?.phone?.trim() || '+91 94268 01194';
+  const officeAddress = settings?.address?.trim() || FALLBACK_ADDRESS;
+  const mapsQuery = settings?.address?.trim() ? encodeURIComponent(settings.address.trim()) : MAPS_QUERY;
   const [stores, setStores] = useState<ShopStore[] | null>(getInitialStores);
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [sent, setSent] = useState(false);
   const igUrl = safeHttpUrl(settings?.social?.instagram);
   const fbUrl = safeHttpUrl(settings?.social?.facebook);
@@ -28,10 +35,29 @@ export default function Stores() {
     };
   }, []);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSent(true);
-    setForm({ name: '', email: '', subject: '', message: '' });
+    if (sending) return;
+    const name = form.name.trim();
+    const email = form.email.trim().toLowerCase();
+    const subject = form.subject.trim();
+    const message = form.message.trim();
+    if (name.length < 2 || name.length > 80) return setSendError('Full name must be between 2 and 80 characters');
+    if (!EMAIL_RE.test(email)) return setSendError('Enter a valid email address');
+    if (subject.length < 2 || subject.length > 150) return setSendError('Subject must be between 2 and 150 characters');
+    if (message.length < 5 || message.length > 3000) return setSendError('Message must be at least 5 characters');
+    setSending(true);
+    setSendError('');
+    setSent(false);
+    try {
+      await api.post('/shop/contact', { name, email, subject, message });
+      setSent(true);
+      setForm({ name: '', email: '', subject: '', message: '' });
+    } catch (err) {
+      setSendError(errorMessage(err));
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -81,15 +107,15 @@ export default function Stores() {
             <div className="mt-10 grid gap-8 sm:grid-cols-2">
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Call Center</div>
-                <a href="tel:+919426801194" className="mt-2 block text-sm font-semibold text-slate-700 hover:text-[#C6522C]">
-                  +91 94268 01194
+                <a href={`tel:${supportPhone.replace(/[^\d+]/g, '')}`} className="mt-2 block text-sm font-semibold text-slate-700 hover:text-[#C6522C]">
+                  {supportPhone}
                 </a>
                 <div className="mt-1 text-xs text-slate-500">Monday – Sunday · 9:00 AM – 9:00 PM</div>
               </div>
 
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Our Location</div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">{OFFICE_ADDRESS}</p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">{officeAddress}</p>
                 <a href="#contact-us-map" className="mt-1.5 inline-block text-xs font-semibold text-[#C6522C] hover:underline">
                   Show on a map ↓
                 </a>
@@ -97,8 +123,8 @@ export default function Stores() {
 
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Email</div>
-                <a href="mailto:worldofunity25@gmail.com" className="mt-2 block text-sm font-semibold text-slate-700 hover:text-[#C6522C]">
-                  worldofunity25@gmail.com
+                <a href={`mailto:${supportEmail}`} className="mt-2 block text-sm font-semibold text-slate-700 hover:text-[#C6522C]">
+                  {supportEmail}
                 </a>
               </div>
 
@@ -148,7 +174,12 @@ export default function Stores() {
 
             {sent && (
               <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-                Thank you! Your message has been received. We will contact you shortly.
+                Thank you! Your message has been sent. We will contact you shortly.
+              </div>
+            )}
+            {sendError && (
+              <div className="mt-4">
+                <Alert>{sendError}</Alert>
               </div>
             )}
 
@@ -156,6 +187,8 @@ export default function Stores() {
               <div>
                 <input
                   required
+                  minLength={2}
+                  maxLength={80}
                   placeholder="Full name"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -175,6 +208,8 @@ export default function Stores() {
               <div>
                 <input
                   required
+                  minLength={2}
+                  maxLength={150}
                   placeholder="Subject"
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
@@ -184,6 +219,8 @@ export default function Stores() {
               <div>
                 <textarea
                   required
+                  minLength={5}
+                  maxLength={3000}
                   rows={3}
                   placeholder="Message"
                   value={form.message}
@@ -194,9 +231,10 @@ export default function Stores() {
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#1A1816] px-7 py-3 text-xs font-bold text-white transition hover:bg-[#C6522C]"
+                  disabled={sending}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1A1816] px-7 py-3 text-xs font-bold text-white transition hover:bg-[#C6522C] disabled:opacity-60"
                 >
-                  <span>›</span> Send a message
+                  <span>›</span> {sending ? 'Sending…' : 'Send a message'}
                 </button>
               </div>
             </form>
@@ -208,7 +246,7 @@ export default function Stores() {
       <section id="contact-us-map" className="w-full scroll-mt-24 overflow-hidden border-y border-[#E5D7CE] bg-white">
         <iframe
           title="World Of Unity Location"
-          src={`https://maps.google.com/maps?q=${MAPS_QUERY}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
+          src={`https://maps.google.com/maps?q=${mapsQuery}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
           className="h-80 w-full border-0 md:h-[420px]"
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"

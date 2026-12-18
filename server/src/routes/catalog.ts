@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import type { PipelineStage, Types } from 'mongoose';
 import { z } from 'zod';
 import { env, razorpayLive, shiprocketLive } from '../config/env.js';
@@ -12,6 +13,7 @@ import { Product } from '../models/Product.js';
 import { Review } from '../models/Review.js';
 import { getSettings } from '../models/Settings.js';
 import { buildQuote } from '../services/pricing.js';
+import { sendMail } from '../services/mail.js';
 import { serviceability } from '../services/shiprocket.js';
 import { onlineLocation, optionalOnlineLocation } from '../services/stock.js';
 import { HttpError } from '../utils/httpError.js';
@@ -19,6 +21,7 @@ import { cached } from '../utils/cache.js';
 import { escapeRegex } from '../utils/money.js';
 
 const r = Router();
+const contactLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: env.nodeEnv === 'test' ? 10000 : 10, standardHeaders: true, legacyHeaders: false });
 
 r.get('/settings', async (_req, res) => {
   const data = await cached('shop:settings', 120_000, async () => {
@@ -281,6 +284,31 @@ r.post('/cart/quote', optionalAuth, async (req, res) => {
   const stock = await Inventory.find({ location: loc._id, sku: { $in: quote.lines.map((l) => l.sku) } }).lean();
   const qty = new Map(stock.map((x) => [x.sku, x.qty]));
   res.json({ quote: { ...quote, lines: quote.lines.map((l) => ({ ...l, available: qty.get(l.sku) || 0 })) } });
+});
+
+r.post('/contact', contactLimiter, async (req, res) => {
+  const body = z
+    .object({
+      name: z.string().trim().min(2, 'Enter your name').max(80),
+      email: z.email().trim().toLowerCase(),
+      subject: z.string().trim().min(2, 'Enter a subject').max(150),
+      message: z.string().trim().min(5, 'Message must be at least 5 characters').max(3000),
+    })
+    .parse(req.body);
+  const s = await getSettings();
+  const to = s.email || 'worldofunity25@gmail.com';
+  const mailText = [
+    `New contact form inquiry on ${s.storeName || 'World of Unity'}`,
+    '',
+    `Name: ${body.name}`,
+    `Email: ${body.email}`,
+    `Subject: ${body.subject}`,
+    '',
+    'Message:',
+    body.message,
+  ].join('\n');
+  await sendMail(to, `[Contact] ${body.subject}`, mailText, body.email);
+  res.json({ ok: true, message: 'Thank you! Your message has been sent. We will contact you shortly.' });
 });
 
 export default r;

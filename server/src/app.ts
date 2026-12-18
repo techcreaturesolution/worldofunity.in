@@ -29,7 +29,7 @@ export function createApp() {
   app.set('trust proxy', env.trustProxy);
   app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
   app.use(compression());
-  const allowedOrigins = new Set([...env.clientOrigins, 'http://localhost:5173']);
+  const allowedOrigins = new Set(env.nodeEnv === 'production' ? env.clientOrigins : [...env.clientOrigins, 'http://localhost:5173']);
   app.use(
     cors({
       origin(origin, cb) {

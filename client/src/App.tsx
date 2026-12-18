@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
 import ShopLayout from './components/ShopLayout';
 import { Loading } from './components/ui';
 import Home from './pages/shop/Home';
@@ -51,8 +52,9 @@ const StaffUsers = lazy(() => import('./pages/admin/Manage').then((m) => ({ defa
 
 export default function App() {
   return (
-    <Suspense fallback={<Loading />}>
-      <Routes>
+    <ErrorBoundary>
+      <Suspense fallback={<Loading />}>
+        <Routes>
       <Route element={<ShopLayout />}>
         <Route index element={<Home />} />
         <Route path="category/:slug" element={<Listing />} />
@@ -105,6 +107,7 @@ export default function App() {
       </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

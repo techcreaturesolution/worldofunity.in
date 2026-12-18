@@ -99,7 +99,7 @@ export default function ProductPage() {
     setCheckingPin(true);
     try {
       const r = await api.get(`/shop/pincode/${pin}`);
-      setPinInfo(r.data.serviceable ? `Delivery in about ${r.data.estimatedDays} days${r.data.cod ? ' · Cash on Delivery available' : ''}` : 'Sorry, we do not deliver to this pincode yet');
+      setPinInfo(r.data.serviceable ? `Delivery in about ${r.data.estimatedDays} days` : 'Sorry, we do not deliver to this pincode yet');
     } catch (e) {
       setPinInfo(errorMessage(e));
     } finally {
@@ -305,7 +305,7 @@ export default function ProductPage() {
             <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-slate-600">
               {[
                 ['truck', 'Fast delivery'],
-                [p.codAllowed ? 'cash' : 'shield', p.codAllowed ? 'COD available' : 'Prepaid only'],
+                ['shield', 'Online payment'],
                 ['return', p.returnable ? 'Easy returns' : 'No returns'],
               ].map(([ic, t]) => (
                 <div key={t} className="rounded-xl bg-slate-50 p-2">
@@ -315,7 +315,7 @@ export default function ProductPage() {
               ))}
             </div>
             <ul className="mt-3 space-y-1 text-xs text-slate-500">
-              <li>{p.codAllowed ? 'Cash on Delivery eligible' : 'Prepaid only'}</li>
+              <li>Secure online payments (UPI, Cards &amp; Net Banking)</li>
               <li>{p.returnable ? 'Easy returns' : 'Not returnable'}</li>
               {variant && <li>SKU: {variant.sku}</li>}
             </ul>

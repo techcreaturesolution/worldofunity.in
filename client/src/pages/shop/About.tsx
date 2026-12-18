@@ -1,27 +1,32 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useShop } from '../../lib/settings';
 
-const FAQS = [
-  {
-    q: 'Why choose WORLD OF UNITY?',
-    a: 'We bring together carefully selected fashion, kids wear, lifestyle, footwear, jewellery, perfumes, and handloom products at affordable prices with reliable delivery and dedicated customer support.',
-  },
-  {
-    q: 'Which payment methods are accepted?',
-    a: 'We accept UPI, Credit & Debit Cards, Net Banking, Wallets via Razorpay, as well as Cash on Delivery (COD) on eligible orders.',
-  },
-  {
-    q: 'How are products shipped?',
-    a: 'All orders are packed with care and dispatched through trusted courier and logistics partners with live tracking updates across India.',
-  },
-  {
-    q: 'How can customers contact support?',
-    a: 'You can reach our support team anytime by email at worldofunity25@gmail.com or call us at +91 94268 01194.',
-  },
-];
+function getFaqs(email: string, phone: string) {
+  return [
+    {
+      q: 'Why choose WORLD OF UNITY?',
+      a: 'We bring together carefully selected fashion, kids wear, lifestyle, footwear, jewellery, perfumes, and handloom products at affordable prices with reliable delivery and dedicated customer support.',
+    },
+    {
+      q: 'Which payment methods are accepted?',
+      a: 'We accept UPI, Credit & Debit Cards, Net Banking, and Wallets securely via Razorpay.',
+    },
+    {
+      q: 'How are products shipped?',
+      a: 'All orders are packed with care and dispatched through trusted courier and logistics partners with live tracking updates across India.',
+    },
+    {
+      q: 'How can customers contact support?',
+      a: `You can reach our support team anytime by email at ${email} or call us at ${phone}.`,
+    },
+  ];
+}
 
 export default function About() {
+  const { settings } = useShop();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const FAQS = getFaqs(settings?.email?.trim() || 'worldofunity25@gmail.com', settings?.phone?.trim() || '+91 94268 01194');
 
   return (
     <div className="mx-auto max-w-7xl space-y-10 px-4 py-8">
