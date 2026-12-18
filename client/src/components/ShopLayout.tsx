@@ -37,17 +37,13 @@ export default function ShopLayout() {
   const lastScrollY = useRef(0);
   const headerRef = useRef<HTMLElement>(null);
   const roots = categories.filter((c) => !c.parent && c.showInMenu !== false);
+  const mainCategories = categories.filter((c) => !c.parent);
   const children = (id: string) => categories.filter((c) => c.parent === id);
   const storeName = settings?.storeName?.trim() || 'World of Unity';
   const supportEmail = settings?.email?.trim() || 'worldofunity25@gmail.com';
   const supportPhone = settings?.phone?.trim() || '+91 94268 01194';
   const storeAddress =
     settings?.address?.trim() || 'Near Unity Food Court, PitruVandan Premises, Near Mota Chiloda Circle, NH 48, Shiholi Moti, Gandhinagar, Gujarat - 382355';
-  const catLink = (name: string) => {
-    const clean = name.trim().toLowerCase();
-    const hit = categories.find((c) => c.name.trim().toLowerCase() === clean || c.slug.replace(/-/g, ' ') === clean);
-    return hit ? `/category/${hit.slug}` : `/search?q=${encodeURIComponent(name)}`;
-  };
 
   useEffect(() => {
     const h = () => {
@@ -341,8 +337,8 @@ export default function ShopLayout() {
             </p>
           </div>
 
-          {/* Bottom 5-Column Grid */}
-          <div className="grid gap-8 pt-10 text-sm sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1.4fr]">
+          {/* Bottom Grid */}
+          <div className="grid gap-8 pt-10 text-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1.1fr_1fr_1.4fr]">
             <div>
               <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-[#E86D43]">
                 Fashion &amp;
@@ -354,25 +350,17 @@ export default function ShopLayout() {
             </div>
 
             <div>
-              <div className="mb-3.5 text-base font-bold text-white">For All</div>
-              <ul className="space-y-2.5">
-                {['New Born Wear', 'Toys', 'Kids Wear', 'Perfume', 'Handloom Items'].map((item) => (
-                  <li key={item}>
-                    <Link to={catLink(item)} className="transition hover:text-white">
-                      {item}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <div className="mb-3.5 text-base font-bold text-white">Women&apos;s</div>
-              <ul className="space-y-2.5">
-                {['Ladies Wear', 'Ladies Footwear', 'Imitation Jewellery', 'Hair Accessories', 'Purse'].map((item) => (
-                  <li key={item}>
-                    <Link to={catLink(item)} className="transition hover:text-white">
-                      {item}
+              <div className="mb-3.5 text-base font-bold text-white">Categories</div>
+              <ul className={mainCategories.length > 6 ? 'grid grid-cols-2 gap-x-6 gap-y-2.5' : 'space-y-2.5'}>
+                <li>
+                  <Link to="/search" onMouseEnter={prefetch.shop} className="transition hover:text-white">
+                    All Categories
+                  </Link>
+                </li>
+                {mainCategories.map((c) => (
+                  <li key={c._id}>
+                    <Link to={`/category/${c.slug}`} onMouseEnter={prefetch.shop} className="transition hover:text-white">
+                      {c.name}
                     </Link>
                   </li>
                 ))}

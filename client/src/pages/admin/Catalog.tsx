@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { imgUrl, inr } from '../../lib/format';
+import { useShop } from '../../lib/settings';
 import type { Brand, Category, Product, Variant } from '../../lib/types';
 import { staggerStyle } from '../../lib/uiHelpers';
 import { useLocations } from '../../lib/useLocations';
@@ -610,6 +611,7 @@ function sortTree(cats: Category[]): [Category, number][] {
 const emptyCat = { _id: '', name: '', parent: '', description: '', image: '', sortOrder: 0, isActive: true, showInMenu: true };
 
 export function Categories() {
+  const { refreshShop } = useShop();
   const [cats, setCats] = useState<Category[] | null>(null);
   const [edit, setEdit] = useState<typeof emptyCat | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -628,6 +630,7 @@ export function Categories() {
       else await api.post('/admin/catalog/categories', payload);
       setEdit(null);
       load();
+      void refreshShop();
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -637,6 +640,7 @@ export function Categories() {
     try {
       await api.delete(`/admin/catalog/categories/${id}`);
       load();
+      void refreshShop();
     } catch (err) {
       alert(errorMessage(err));
     }
