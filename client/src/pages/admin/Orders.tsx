@@ -538,7 +538,7 @@ export function OrderDetail() {
             <Alert kind="warn">Demo mode: Shipway credentials are not configured, so the AWB is simulated.</Alert>
           </div>
         )}
-        <div className="mb-3 grid grid-cols-4 gap-3">
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Weight (kg)">
             <input className="input" value={pkg.weightKg} onChange={(e) => setPkg({ ...pkg, weightKg: e.target.value })} />
           </Field>
@@ -553,37 +553,37 @@ export function OrderDetail() {
         ) : couriers.length === 0 ? (
           <Empty>No courier serves this pincode.</Empty>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th></th>
-                <th>Courier</th>
-                <th>Rate</th>
-                <th>Delivery</th>
-                <th>COD</th>
-                <th>Rating</th>
-              </tr>
-            </thead>
-            <tbody>
-              {couriers.map((c) => (
-                <tr key={c.courierId} className="cursor-pointer" onClick={() => setCourierId(c.courierId)}>
-                  <td>
-                    <input type="radio" checked={courierId === c.courierId} readOnly />
-                  </td>
-                  <td>{c.name}</td>
-                  <td>{inr(c.rate)}</td>
-                  <td>
-                    {c.estimatedDays} days {c.etd && <span className="text-xs text-slate-500">({c.etd})</span>}
-                  </td>
-                  <td>{c.cod ? 'Yes' : 'No'}</td>
-                  <td>{c.rating || '—'}</td>
+          <div className="max-h-[42vh] overflow-auto rounded-xl border border-slate-200">
+            <table className="table">
+              <thead className="sticky top-0 z-10 bg-slate-50">
+                <tr>
+                  <th></th>
+                  <th>Courier</th>
+                  <th>Rate</th>
+                  <th>Delivery</th>
+                  <th>COD</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {couriers.map((c) => (
+                  <tr key={c.courierId} className="cursor-pointer" onClick={() => setCourierId(c.courierId)}>
+                    <td>
+                      <input type="radio" checked={courierId === c.courierId} readOnly />
+                    </td>
+                    <td>{c.name}</td>
+                    <td>{inr(c.rate)}</td>
+                    <td>
+                      {c.estimatedDays} days {c.etd && <span className="text-xs text-slate-500">({c.etd})</span>}
+                    </td>
+                    <td>{c.cod ? 'Yes' : 'No'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         <button
-          className="btn-primary mt-4"
+          className="btn-primary mt-4 w-full sm:w-auto"
           disabled={busy || !couriers?.length}
           onClick={() => run(() => api.post(`/admin/orders/${id}/ship`, { courierId, weightKg: num(pkg.weightKg), length: num(pkg.length), breadth: num(pkg.breadth), height: num(pkg.height), schedulePickup: true }))}
         >

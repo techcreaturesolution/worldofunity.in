@@ -751,7 +751,39 @@ export function Locations() {
   const [deletingId, setDeletingId] = useState('');
   const [togglingId, setTogglingId] = useState('');
   const [pageError, setPageError] = useState('');
+  const [pageInfo, setPageInfo] = useState('');
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
+  const [warehouses, setWarehouses] = useState<{ warehouseId: string; name: string; city: string; pincode: string; address1?: string; isDefault?: boolean }[] | null>(null);
+  const [whLoading, setWhLoading] = useState(false);
+  const [whDemo, setWhDemo] = useState(false);
+  const fetchWarehouses = async () => {
+    setWhLoading(true);
+    setError('');
+    try {
+      const r = await api.get('/admin/inventory/shipway-warehouses');
+      setWarehouses(r.data.warehouses || []);
+      setWhDemo(Boolean(r.data.demo));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setWhLoading(false);
+    }
+  };
+  const syncShipway = async () => {
+    setSyncing(true);
+    setPageError('');
+    setPageInfo('');
+    try {
+      const r = await api.post('/admin/inventory/shipway-warehouses/sync');
+      setList(r.data.locations || []);
+      setPageInfo(`Synced ${r.data.total} warehouse${r.data.total === 1 ? '' : 's'} from Shipway${r.data.demo ? ' (demo)' : ''}: ${r.data.created} added, ${r.data.updated} updated.`);
+    } catch (err) {
+      setPageError(errorMessage(err));
+    } finally {
+      setSyncing(false);
+    }
+  };
   const load = () => api.get('/admin/inventory/locations').then((r) => setList(r.data.locations));
   useEffect(() => {
     load();
@@ -832,14 +864,24 @@ export function Locations() {
     <div>
       <PageTitle title="Stores & warehouses">
         {can('settings.manage') && (
-          <button className="btn-primary" onClick={() => (setError(''), setPageError(''), setEdit({ ...emptyLoc }))}>
-            Add location
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-outline" disabled={syncing} onClick={syncShipway}>
+              {syncing ? 'Syncing…' : 'Sync from Shipway'}
+            </button>
+            <button className="btn-primary" onClick={() => (setError(''), setPageError(''), setEdit({ ...emptyLoc }))}>
+              Add location
+            </button>
+          </div>
         )}
       </PageTitle>
       {pageError && (
         <div className="mb-4">
           <Alert>{pageError}</Alert>
+        </div>
+      )}
+      {pageInfo && (
+        <div className="mb-4">
+          <Alert kind="success">{pageInfo}</Alert>
         </div>
       )}
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -997,8 +1039,35 @@ export function Locations() {
             <Field label="GSTIN (if different)">
               <input className="input" value={edit.gstin} onChange={(e) => setEdit({ ...edit, gstin: e.target.value })} />
             </Field>
-            <Field label="Shipway warehouse ID" hint="From Shipway warehouses (optional if SHIPWAY_WAREHOUSE_ID is set in .env)" className="sm:col-span-2">
-              <input className="input" value={edit.shipwayWarehouseId} onChange={(e) => setEdit({ ...edit, shipwayWarehouseId: e.target.value })} />
+            <Field label="Shipway warehouse ID" hint="Optional if SHIPWAY_WAREHOUSE_ID is set in .env" className="sm:col-span-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input className="input flex-1" placeholder="e.g. 12345" value={edit.shipwayWarehouseId} onChange={(e) => setEdit({ ...edit, shipwayWarehouseId: e.target.value })} />
+                <button type="button" className="btn-outline shrink-0 whitespace-nowrap" disabled={whLoading} onClick={fetchWarehouses}>
+                  {whLoading ? 'Fetching…' : 'Fetch from Shipway'}
+                </button>
+              </div>
+              {warehouses && (
+                <div className="mt-2">
+                  {warehouses.length === 0 ? (
+                    <div className="text-xs text-amber-700">No warehouses returned by Shipway.</div>
+                  ) : (
+                    <select
+                      className="input"
+                      value={edit.shipwayWarehouseId}
+                      onChange={(e) => setEdit({ ...edit, shipwayWarehouseId: e.target.value })}
+                    >
+                      <option value="">Select a Shipway warehouse{whDemo ? ' (demo)' : ''}…</option>
+                      {warehouses.map((w) => (
+                        <option key={w.warehouseId} value={w.warehouseId}>
+                          {w.name}
+                          {w.isDefault ? ' ★' : ''}
+                          {w.city || w.pincode ? ` — ${[w.city, w.pincode].filter(Boolean).join(' ')}` : ''} (ID: {w.warehouseId})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
             </Field>
 
             <Field label="Store / location photo (optional)" className="sm:col-span-2">

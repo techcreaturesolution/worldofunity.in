@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { shipwayLive } from '../config/env.js';
 import { canUseLocation, requirePerm } from '../middleware/auth.js';
 import { PERMISSIONS } from '../models/constants.js';
 import { nextSeq } from '../models/Counter.js';
@@ -10,6 +11,7 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
+import { listWarehouses } from '../services/shipway.js';
 import { addStock, setStock, takeStock } from '../services/stock.js';
 import { toCsv } from '../utils/csv.js';
 import { HttpError } from '../utils/httpError.js';
@@ -36,6 +38,66 @@ const locationInput = z.object({
   fulfilsOnline: z.boolean().default(false),
   shipwayWarehouseId: z.string().max(60).default(''),
   isActive: z.boolean().default(true),
+});
+
+r.get('/shipway-warehouses', settings, async (_req, res) => {
+  res.json({ warehouses: await listWarehouses(), demo: !shipwayLive() });
+});
+
+r.post('/shipway-warehouses/sync', settings, async (req, res) => {
+  const warehouses = await listWarehouses();
+  let created = 0;
+  let updated = 0;
+  let hasOnline = Boolean(await Location.exists({ fulfilsOnline: true }));
+  for (const w of warehouses) {
+    const existing = await Location.findOne({ shipwayWarehouseId: w.warehouseId });
+    const fields = {
+      name: w.name.slice(0, 80) || `Shipway ${w.warehouseId}`,
+      phone: w.phone.slice(0, 20),
+      email: w.email.slice(0, 100),
+      gstin: w.gstin.slice(0, 20),
+      address: {
+        line1: w.address1.slice(0, 200),
+        line2: w.address2.slice(0, 200),
+        city: w.city.slice(0, 80),
+        state: w.state.slice(0, 80),
+        pincode: w.pincode.slice(0, 10),
+      },
+    };
+    if (existing) {
+      existing.set(fields);
+      await existing.save();
+      updated++;
+    } else {
+      const baseCode = `SW${w.warehouseId.replace(/[^A-Za-z0-9]/g, '').slice(-8) || String(created + 1)}`.toUpperCase();
+      let code = baseCode;
+      let n = 1;
+      while (await Location.exists({ code })) {
+        n++;
+        code = `${baseCode.slice(0, 10)}${n}`;
+      }
+      const fulfilsOnline = !hasOnline && w.isDefault;
+      if (fulfilsOnline) hasOnline = true;
+      await Location.create({
+        ...fields,
+        code,
+        type: 'warehouse',
+        shipwayWarehouseId: w.warehouseId,
+        fulfilsOnline,
+        isActive: true,
+      });
+      created++;
+    }
+  }
+  await audit(req, 'location.sync_shipway', 'Location', 'shipway', `Synced ${warehouses.length} Shipway warehouse(s): ${created} added, ${updated} updated`);
+  const all = await Location.find().sort({ type: 1, name: 1 }).lean();
+  res.json({
+    created,
+    updated,
+    total: warehouses.length,
+    demo: !shipwayLive(),
+    locations: all.filter((l) => canUseLocation(req, l._id)),
+  });
 });
 
 r.get('/locations', requirePerm(PERMISSIONS.INVENTORY, PERMISSIONS.POS, PERMISSIONS.SETTINGS, PERMISSIONS.ORDERS, PERMISSIONS.REPORTS, PERMISSIONS.STAFF), async (req, res) => {
