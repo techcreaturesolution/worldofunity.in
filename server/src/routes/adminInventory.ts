@@ -34,7 +34,7 @@ const locationInput = z.object({
   gstin: z.string().max(20).default(''),
   image: z.string().max(500).default(''),
   fulfilsOnline: z.boolean().default(false),
-  shiprocketPickup: z.string().max(60).default(''),
+  shipwayWarehouseId: z.string().max(60).default(''),
   isActive: z.boolean().default(true),
 });
 

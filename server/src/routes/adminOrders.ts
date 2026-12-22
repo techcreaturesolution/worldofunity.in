@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { shiprocketLive } from '../config/env.js';
+import { env, shipwayLive } from '../config/env.js';
 import { requirePerm } from '../middleware/auth.js';
 import { ORDER_FLOW, ORDER_STATUS, PERMISSIONS, type OrderStatus } from '../models/constants.js';
 import { Location } from '../models/Location.js';
@@ -11,7 +11,7 @@ import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
 import { invoicePdf } from '../services/invoice.js';
 import { applyCourierStatus, cancelOrder, completeReturn, refundOrder, setStatus } from '../services/orders.js';
-import { assignAwb, createShipment, generateLabel, schedulePickup, serviceability, trackAwb } from '../services/shiprocket.js';
+import { assignAwb, createShipment, generateLabel, schedulePickup, serviceability, trackAwb } from '../services/shipway.js';
 import { toCsv } from '../utils/csv.js';
 import { HttpError } from '../utils/httpError.js';
 import { escapeRegex, istDayRange } from '../utils/money.js';
@@ -81,10 +81,10 @@ const load = async (id: unknown): Promise<OrderDoc> => {
 };
 
 r.get('/:id', async (req, res) => {
-  const order = await Order.findById(req.params.id).populate('location', 'name code address shiprocketPickup').populate('cashier', 'name').populate('timeline.by', 'name');
+  const order = await Order.findById(req.params.id).populate('location', 'name code address shipwayWarehouseId').populate('cashier', 'name').populate('timeline.by', 'name');
   if (!order) throw new HttpError(404, 'Order not found');
   const customerOrders = order.user ? await Order.countDocuments({ user: order.user }) : 0;
-  res.json({ order, customerOrders, nextStatuses: ORDER_FLOW[order.status as OrderStatus] || [], courierDemo: !shiprocketLive() });
+  res.json({ order, customerOrders, nextStatuses: ORDER_FLOW[order.status as OrderStatus] || [], courierDemo: !shipwayLive() });
 });
 
 r.get('/:id/invoice', async (req, res) => {
@@ -154,11 +154,13 @@ r.post('/:id/note', orders, async (req, res) => {
   res.json({ order });
 });
 
-/* ---------- Shiprocket shipments ---------- */
+/* ---------- Shipway shipments ---------- */
 async function pickupFor(order: OrderDoc) {
   const loc = await Location.findById(order.location);
   if (!loc) throw new HttpError(400, 'Fulfilment location missing');
-  if (shiprocketLive() && !loc.shiprocketPickup) throw new HttpError(400, `Set the Shiprocket pickup name for ${loc.name} under Stores`);
+  if (shipwayLive() && !loc.shipwayWarehouseId && !env.shipway.warehouseId) {
+    throw new HttpError(400, `Set the Shipway warehouse ID for ${loc.name} under Stores (or SHIPWAY_WAREHOUSE_ID in server .env)`);
+  }
   return loc;
 }
 
@@ -185,18 +187,22 @@ r.post('/:id/ship', shipping, async (req, res) => {
     weightKg: body.weightKg || order.shipment?.weightKg || 0.5,
   };
   const customer = order.user ? await User.findById(order.user, 'email').lean() : null;
+  let createdAwb = '';
+  let createdLabelUrl = '';
   if (!order.shipment?.shipmentId) {
-    const created = await createShipment(order, { nickname: loc.shiprocketPickup || loc.name }, pkg, customer?.email || '');
-    order.set({ 'shipment.provider': 'shiprocket', 'shipment.srOrderId': created.srOrderId, 'shipment.shipmentId': created.shipmentId, 'shipment.weightKg': pkg.weightKg });
+    const created = await createShipment(order, { nickname: loc.name, warehouseId: loc.shipwayWarehouseId || undefined }, pkg, customer?.email || '');
+    order.set({ 'shipment.provider': 'shipway', 'shipment.providerOrderId': created.providerOrderId, 'shipment.shipmentId': created.shipmentId, 'shipment.weightKg': pkg.weightKg });
+    createdAwb = created.awb || '';
+    createdLabelUrl = created.labelUrl || '';
     await order.save();
   }
-  const awb = await assignAwb(order.shipment!.shipmentId!, body.courierId);
-  order.set({ 'shipment.awb': awb.awb, 'shipment.courier': awb.courier, 'shipment.status': 'AWB ASSIGNED', 'shipment.trackingUrl': shiprocketLive() ? `https://shiprocket.co/tracking/${awb.awb}` : '' });
+  const awb = createdAwb ? { awb: createdAwb, courier: order.shipment?.courier || '' } : await assignAwb(order.shipment!.shipmentId!, body.courierId);
+  order.set({ 'shipment.awb': awb.awb, 'shipment.courier': awb.courier, 'shipment.status': 'AWB ASSIGNED', 'shipment.trackingUrl': order.shipment?.trackingUrl || '' });
   if (body.schedulePickup) {
     await schedulePickup(order.shipment!.shipmentId!);
     order.set('shipment.pickupScheduled', true);
   }
-  order.set('shipment.labelUrl', await generateLabel(order.shipment!.shipmentId!).catch(() => ''));
+  order.set('shipment.labelUrl', createdLabelUrl || (await generateLabel(order.shipment!.shipmentId!).catch(() => '')));
   if (['placed', 'confirmed'].includes(order.status)) {
     order.status = 'packed';
     order.timeline.push({ status: 'packed', note: `Courier ${awb.courier}, AWB ${awb.awb}`, at: new Date(), by: req.user._id });
@@ -229,7 +235,7 @@ r.post('/:id/track', shipping, async (req, res) => {
 
 /** Demo mode only: advances the parcel as if the courier had scanned it. */
 r.post('/:id/demo-courier', shipping, async (req, res) => {
-  if (shiprocketLive()) throw new HttpError(404, 'Not available');
+  if (shipwayLive()) throw new HttpError(404, 'Not available');
   const { status } = z.object({ status: z.enum(['PICKED UP', 'IN TRANSIT', 'OUT FOR DELIVERY', 'DELIVERED', 'RTO DELIVERED']) }).parse(req.body);
   const order = await load(req.params.id);
   if (!order.shipment?.awb) throw new HttpError(400, 'Create the shipment first');

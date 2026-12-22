@@ -25,11 +25,11 @@ export async function razorpayWebhook(req: Request, res: Response) {
 }
 
 /**
- * Shiprocket tracking webhook. Configure in Shiprocket > Settings > API > Webhooks with the
- * same token as SHIPROCKET_WEBHOOK_TOKEN (sent as x-api-key).
+ * Shipway tracking webhook. Configure in Shipway with the same token as
+ * SHIPWAY_WEBHOOK_TOKEN (sent as x-api-key).
  */
 export async function courierWebhook(req: Request, res: Response) {
-  const expected = env.shiprocket.webhookToken;
+  const expected = env.shipway.webhookToken;
   const got = String(req.headers['x-api-key'] || '');
   if (!expected || got.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected))) return res.status(401).json({ error: 'Unauthorized' });
   const b = req.body || {};

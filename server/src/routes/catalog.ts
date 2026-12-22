@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { PipelineStage, Types } from 'mongoose';
 import { z } from 'zod';
-import { env, razorpayLive, shiprocketLive } from '../config/env.js';
+import { env, razorpayLive, shipwayLive } from '../config/env.js';
 import { optionalAuth } from '../middleware/auth.js';
 import { Brand } from '../models/Brand.js';
 import { Category } from '../models/Category.js';
@@ -14,7 +14,7 @@ import { Review } from '../models/Review.js';
 import { getSettings } from '../models/Settings.js';
 import { buildQuote } from '../services/pricing.js';
 import { sendMail } from '../services/mail.js';
-import { serviceability } from '../services/shiprocket.js';
+import { serviceability } from '../services/shipway.js';
 import { onlineLocation, optionalOnlineLocation } from '../services/stock.js';
 import { HttpError } from '../utils/httpError.js';
 import { cached } from '../utils/cache.js';
@@ -37,7 +37,7 @@ r.get('/settings', async (_req, res) => {
       shipping: s.shipping,
       cod: { enabled: s.cod?.enabled, charge: s.cod?.charge, maxOrder: s.cod?.maxOrder, minOrder: s.cod?.minOrder },
       razorpay: { enabled: s.razorpayEnabled && (razorpayLive() || env.demoMode), keyId: env.razorpay.keyId, demo: !razorpayLive() },
-      courierDemo: !shiprocketLive(),
+      courierDemo: !shipwayLive(),
       returnWindowDays: s.returnWindowDays,
       policies: s.policies,
       social: s.social,

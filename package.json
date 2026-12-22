@@ -2,7 +2,7 @@
   "name": "worldofunity",
   "private": true,
   "version": "1.0.0",
-  "description": "World of Unity e-commerce platform: online store (Razorpay + COD, Shiprocket courier) and offline store POS with shared inventory (MongoDB, Express, React, Node; TypeScript)",
+  "description": "World of Unity e-commerce platform: online store (Razorpay + COD, Shipway courier) and offline store POS with shared inventory (MongoDB, Express, React, Node; TypeScript)",
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev:server": "npm --prefix server run dev",

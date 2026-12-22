@@ -20,7 +20,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'dashboard.view': 'View dashboard',
   'catalog.manage': 'Products, categories and brands',
   'orders.manage': 'Online orders, cancellations, returns and refunds',
-  'shipping.manage': 'Courier shipments (Shiprocket)',
+  'shipping.manage': 'Courier shipments (Shipway)',
   'customers.manage': 'Customers',
   'coupons.manage': 'Coupons and offers',
   'reviews.manage': 'Review moderation',

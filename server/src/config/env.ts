@@ -34,12 +34,12 @@ export const env = {
     keySecret: process.env.RAZORPAY_KEY_SECRET || '',
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   },
-  shiprocket: {
-    email: process.env.SHIPROCKET_EMAIL || '',
-    password: process.env.SHIPROCKET_PASSWORD || '',
-    baseUrl: (process.env.SHIPROCKET_BASE_URL || 'https://apiv2.shiprocket.in/v1/external').replace(/\/+$/, ''),
-    // Sent by Shiprocket in the x-api-key header of tracking webhooks.
-    webhookToken: process.env.SHIPROCKET_WEBHOOK_TOKEN || '',
+  shipway: {
+    email: process.env.SHIPWAY_EMAIL || '',
+    licenseKey: process.env.SHIPWAY_LICENSE_KEY || '',
+    baseUrl: (process.env.SHIPWAY_BASE_URL || 'https://app.shipway.com/api').replace(/\/+$/, ''),
+    warehouseId: process.env.SHIPWAY_WAREHOUSE_ID || '',
+    webhookToken: process.env.SHIPWAY_WEBHOOK_TOKEN || '',
   },
   // Without provider keys, payments and shipments run in demo mode (never in production).
   demoMode: (process.env.NODE_ENV || 'development') !== 'production' && bool(process.env.DEMO_MODE, true),
@@ -52,7 +52,7 @@ export const env = {
 };
 
 export const razorpayLive = () => Boolean(env.razorpay.keyId && env.razorpay.keySecret);
-export const shiprocketLive = () => Boolean(env.shiprocket.email && env.shiprocket.password);
+export const shipwayLive = () => Boolean(env.shipway.email && env.shipway.licenseKey);
 export const cloudinaryLive = () => Boolean(env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret);
 
 export function assertSecureConfig() {

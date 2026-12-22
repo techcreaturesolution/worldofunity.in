@@ -741,7 +741,7 @@ export function Movements() {
   );
 }
 
-const emptyLoc: Omit<Location, '_id'> & { _id?: string } = { name: '', code: '', type: 'store', phone: '', email: '', address: { line1: '', line2: '', city: '', state: 'Gujarat', pincode: '' }, gstin: '', image: '', fulfilsOnline: false, shiprocketPickup: '', isActive: true };
+const emptyLoc: Omit<Location, '_id'> & { _id?: string } = { name: '', code: '', type: 'store', phone: '', email: '', address: { line1: '', line2: '', city: '', state: 'Gujarat', pincode: '' }, gstin: '', image: '', fulfilsOnline: false, shipwayWarehouseId: '', isActive: true };
 
 export function Locations() {
   const { can } = useAuth();
@@ -921,7 +921,7 @@ export function Locations() {
                   {l.phone && <div className="font-medium">Phone: {l.phone}</div>}
                   {l.fulfilsOnline && (
                     <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${darkCard ? 'bg-emerald-500/25 text-emerald-200 backdrop-blur-sm' : 'bg-[#FAF3EF] text-[#C6522C]'}`}>
-                      ● Ships online orders · Pickup “{l.shiprocketPickup || 'not set'}”
+                      ● Ships online orders · Warehouse ID “{l.shipwayWarehouseId || 'default'}”
                     </div>
                   )}
                 </div>
@@ -997,8 +997,8 @@ export function Locations() {
             <Field label="GSTIN (if different)">
               <input className="input" value={edit.gstin} onChange={(e) => setEdit({ ...edit, gstin: e.target.value })} />
             </Field>
-            <Field label="Shiprocket pickup location name" hint="Same as Shiprocket > Pickup addresses" className="sm:col-span-2">
-              <input className="input" value={edit.shiprocketPickup} onChange={(e) => setEdit({ ...edit, shiprocketPickup: e.target.value })} />
+            <Field label="Shipway warehouse ID" hint="From Shipway warehouses (optional if SHIPWAY_WAREHOUSE_ID is set in .env)" className="sm:col-span-2">
+              <input className="input" value={edit.shipwayWarehouseId} onChange={(e) => setEdit({ ...edit, shipwayWarehouseId: e.target.value })} />
             </Field>
 
             <Field label="Store / location photo (optional)" className="sm:col-span-2">

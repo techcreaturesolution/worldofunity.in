@@ -8,7 +8,7 @@ process.env.NODE_ENV = 'test';
 const uri = process.env.MONGO_URI_TEST || 'mongodb://127.0.0.1:27017/worldofunity_test';
 process.env.MONGO_URI = uri;
 process.env.UPLOAD_DIR = process.env.UPLOAD_DIR || '/tmp/wou-test-uploads';
-process.env.SHIPROCKET_WEBHOOK_TOKEN = 'test-courier-token';
+process.env.SHIPWAY_WEBHOOK_TOKEN = 'test-courier-token';
 
 const { createApp } = await import('../src/app.js');
 const { seedDemo, DEMO_PASSWORD, OWNER_EMAIL, CUSTOMER_EMAIL, STAFF } = await import('../scripts/seed-demo.js');
@@ -136,7 +136,7 @@ test('COD checkout → ship via courier (demo) → delivered → return → refu
   assert.ok(couriers.data.couriers.length > 0);
   const shipped = await call(orderMgr, 'POST', `/admin/orders/${o._id}/ship`, { courierId: couriers.data.couriers[0].courierId });
   ok(shipped);
-  assert.match(shipped.data.order.shipment.awb, /^DEMOAWB/);
+  assert.match(shipped.data.order.shipment.awb, /^SWDEMOAWB/);
   assert.equal(shipped.data.order.status, 'packed');
   const cantCancel = await call(cust, 'POST', `/orders/${o._id}/cancel`, { reason: 'changed mind' });
   assert.equal(cantCancel.status, 400);

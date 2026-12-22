@@ -44,7 +44,7 @@ export function createApp() {
   );
   app.post('/api/webhooks/razorpay', express.raw({ type: '*/*', limit: '1mb' }), razorpayWebhook);
   app.use(express.json({ limit: '2mb' }));
-  // Path avoids the word "shiprocket", which Shiprocket rejects in webhook URLs.
+  // Courier tracking webhook endpoint (Shipway).
   app.post('/api/webhooks/courier', courierWebhook);
   if (env.nodeEnv !== 'test') app.use(morgan('dev'));
   app.use('/uploads', express.static(uploadRoot, { maxAge: '30d', fallthrough: false }));

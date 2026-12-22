@@ -107,7 +107,7 @@ export interface Order {
   number: string;
   channel: 'online' | 'pos';
   customer?: { name?: string; email?: string; mobile?: string; gstin?: string };
-  location?: string | { _id: string; name: string; code: string; shiprocketPickup?: string };
+  location?: string | { _id: string; name: string; code: string; shipwayWarehouseId?: string };
   items: OrderItem[];
   subtotal: number;
   discount: number;
@@ -126,7 +126,7 @@ export interface Order {
   shippingAddress?: Address;
   refunds?: { amount: number; method: string; ref: string; reason: string; at: string }[];
   refundedTotal?: number;
-  shipment?: { provider?: string; srOrderId?: string; shipmentId?: string; awb?: string; courier?: string; labelUrl?: string; trackingUrl?: string; pickupScheduled?: boolean; status?: string; etd?: string; weightKg?: number; events?: { status: string; location: string; at: string }[] };
+  shipment?: { provider?: string; providerOrderId?: string; shipmentId?: string; awb?: string; courier?: string; labelUrl?: string; trackingUrl?: string; pickupScheduled?: boolean; status?: string; etd?: string; weightKg?: number; events?: { status: string; location: string; at: string }[] };
   timeline: { status: string; note: string; at: string; by?: string | { name: string } }[];
   cancelReason?: string;
   returnRequest?: { reason?: string; requestedAt?: string; note?: string };
@@ -146,7 +146,7 @@ export interface Location {
   gstin: string;
   image?: string;
   fulfilsOnline: boolean;
-  shiprocketPickup: string;
+  shipwayWarehouseId: string;
   isActive: boolean;
 }
 

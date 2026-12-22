@@ -16,7 +16,7 @@ interface Dash {
   pendingReviews: number;
   returns: number;
   customers: number;
-  providers: { razorpay: string; shiprocket: string; email: string };
+  providers: { razorpay: string; shipway: string; email: string };
 }
 
 export default function Dashboard() {
@@ -31,11 +31,11 @@ export default function Dashboard() {
   return (
     <div>
       <PageTitle title="Dashboard" />
-      {(d.providers.razorpay === 'demo' || d.providers.shiprocket === 'demo') && (
+      {(d.providers.razorpay === 'demo' || d.providers.shipway === 'demo') && (
         <div className="mb-4">
           <Alert kind="warn">
             Demo mode: {d.providers.razorpay === 'demo' && 'Razorpay keys are not set (payments are simulated). '}
-            {d.providers.shiprocket === 'demo' && 'Shiprocket credentials are not set (shipments are simulated). '}
+            {d.providers.shipway === 'demo' && 'Shipway credentials are not set (shipments are simulated). '}
             Add them in the server environment to go live.
           </Alert>
         </div>

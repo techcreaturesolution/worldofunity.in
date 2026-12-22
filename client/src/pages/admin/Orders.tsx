@@ -292,7 +292,7 @@ export function OrderDetail() {
                   ))}
               {can('shipping.manage') && ['placed', 'confirmed', 'packed'].includes(o.status) && !o.shipment?.awb && (
                 <button className="btn-primary btn-sm" onClick={openShip}>
-                  Ship with Shiprocket
+                  Ship with Shipway
                 </button>
               )}
               {can('shipping.manage') && o.shipment?.awb && !o.shipment.pickupScheduled && (
@@ -335,7 +335,7 @@ export function OrderDetail() {
                 {o.shipment.courier} · AWB <b>{o.shipment.awb}</b> · {o.shipment.status} {o.shipment.etd && `· ETD ${o.shipment.etd}`}
               </div>
               <div className="text-xs text-slate-500">
-                Shiprocket order {o.shipment.srOrderId} / shipment {o.shipment.shipmentId} · pickup {o.shipment.pickupScheduled ? 'scheduled' : 'not scheduled'}
+                Shipway order {o.shipment.providerOrderId} / shipment {o.shipment.shipmentId} · pickup {o.shipment.pickupScheduled ? 'scheduled' : 'not scheduled'}
               </div>
               {safeHttpUrl(o.shipment.trackingUrl) && (
                 <a className="link text-xs" href={safeHttpUrl(o.shipment.trackingUrl)!} target="_blank" rel="noopener noreferrer">
@@ -532,10 +532,10 @@ export function OrderDetail() {
         </div>
       </Modal>
 
-      <Modal title="Create Shiprocket shipment" open={modal === 'ship'} onClose={() => setModal(null)} wide>
+      <Modal title="Create Shipway shipment" open={modal === 'ship'} onClose={() => setModal(null)} wide>
         {data.courierDemo && (
           <div className="mb-3">
-            <Alert kind="warn">Demo mode: Shiprocket credentials are not configured, so the AWB is simulated.</Alert>
+            <Alert kind="warn">Demo mode: Shipway credentials are not configured, so the AWB is simulated.</Alert>
           </div>
         )}
         <div className="mb-3 grid grid-cols-4 gap-3">

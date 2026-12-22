@@ -57,7 +57,7 @@ const orderSchema = new mongoose.Schema(
     refundedTotal: { type: Number, default: 0 },
     shipment: {
       provider: { type: String, default: '' },
-      srOrderId: String,
+      providerOrderId: String,
       shipmentId: { type: String, index: true },
       awb: { type: String, index: true },
       courier: String,

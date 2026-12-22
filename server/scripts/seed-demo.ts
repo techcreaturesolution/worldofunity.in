@@ -97,7 +97,7 @@ export async function seedDemo() {
       { image: '', title: 'Gadgets you will love', subtitle: 'Earbuds, chargers and more', link: '/category/electronics' },
     ],
   });
-  const warehouse = await Location.create({ name: 'Main Warehouse', code: 'WH1', type: 'warehouse', fulfilsOnline: true, shiprocketPickup: 'Primary', phone: '9876543210', address: { line1: 'Plot 12, GIDC Naroda', city: 'Ahmedabad', state: 'Gujarat', pincode: '382330' } });
+  const warehouse = await Location.create({ name: 'Main Warehouse', code: 'WH1', type: 'warehouse', fulfilsOnline: true, shipwayWarehouseId: '1', phone: '9876543210', address: { line1: 'Plot 12, GIDC Naroda', city: 'Ahmedabad', state: 'Gujarat', pincode: '382330' } });
   const store1 = await Location.create({ name: 'CG Road Store', code: 'ST1', type: 'store', phone: '9876500001', address: { line1: 'Shop 4, CG Road', city: 'Ahmedabad', state: 'Gujarat', pincode: '380009' } });
   const store2 = await Location.create({ name: 'Surat Store', code: 'ST2', type: 'store', phone: '9876500002', address: { line1: 'Ring Road', city: 'Surat', state: 'Gujarat', pincode: '395002' } });
 

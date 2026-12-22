@@ -6,7 +6,7 @@ process.env.RAZORPAY_KEY_ID = 'rzp_test_x';
 process.env.RAZORPAY_KEY_SECRET = 'secret123';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
 const { splitGst, round2 } = await import('../src/utils/money.js');
-const { mapCourierStatus } = await import('../src/services/shiprocket.js');
+const { mapCourierStatus } = await import('../src/services/shipway.js');
 const { verifyPaymentSignature, verifyWebhookSignature } = await import('../src/services/razorpay.js');
 
 test('GST split of inclusive prices', () => {

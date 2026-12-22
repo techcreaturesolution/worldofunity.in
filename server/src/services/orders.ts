@@ -10,7 +10,7 @@ import { HttpError } from '../utils/httpError.js';
 import { round2 } from '../utils/money.js';
 import { sendMail } from './mail.js';
 import { refundPayment } from './razorpay.js';
-import { cancelShipment, mapCourierStatus } from './shiprocket.js';
+import { cancelShipment, mapCourierStatus } from './shipway.js';
 import { addStock } from './stock.js';
 
 export async function nextOrderNumber(channel: 'online' | 'pos'): Promise<string> {
@@ -84,8 +84,8 @@ const CANCELLABLE: OrderStatus[] = ['pending_payment', 'placed', 'confirmed', 'p
 export async function cancelOrder(order: OrderDoc, reason: string, by?: Types.ObjectId | string, opts: { byCustomer?: boolean } = {}) {
   if (!CANCELLABLE.includes(order.status as OrderStatus)) throw new HttpError(400, `An order that is ${order.status.replace(/_/g, ' ')} cannot be cancelled`);
   if (opts.byCustomer && order.shipment?.awb) throw new HttpError(400, 'This order has already been handed to the courier');
-  if (order.shipment?.srOrderId) {
-    await cancelShipment(order.shipment.srOrderId).catch((e) => {
+  if (order.shipment?.providerOrderId) {
+    await cancelShipment(order.shipment.providerOrderId).catch((e) => {
       if (!opts.byCustomer) throw e;
     });
     order.shipment.status = 'CANCELLED';

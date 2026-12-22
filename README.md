@@ -1,12 +1,12 @@
 # worldofunity.in
 
-World of Unity e-commerce platform: an online store with **Razorpay** and **Cash on Delivery**, **Shiprocket** courier management, and **offline store billing (POS)** that shares stock with the website. Staff get role-based access (Product Manager, Order Manager, Store Manager, Cashier or custom roles).
+World of Unity e-commerce platform: an online store with **Razorpay** and **Cash on Delivery**, **Shipway** courier management, and **offline store billing (POS)** that shares stock with the website. Staff get role-based access (Product Manager, Order Manager, Store Manager, Cashier or custom roles).
 
 MongoDB · Express 5 · React 19 · Node · TypeScript · Tailwind.
 
 | Path | What |
 |---|---|
-| `server/` | REST API (`/api`), Mongoose models, Razorpay + Shiprocket services, PDF invoices, tests |
+| `server/` | REST API (`/api`), Mongoose models, Razorpay + Shipway services, PDF invoices, tests |
 | `client/` | One React app: storefront (`/`), customer account (`/account`), admin + POS (`/admin`) |
 
 ## Features
@@ -15,7 +15,7 @@ MongoDB · Express 5 · React 19 · Node · TypeScript · Tailwind.
 
 **Payments** — Razorpay Checkout (order created server-side, signature verified, payment fetched, webhook for `payment.captured`/`payment.failed`, automatic refunds on cancellation/returns). Cash on Delivery with on/off switch, extra charge, min/max order value and per-product "prepaid only". Stock is held while a Razorpay payment is pending; unpaid orders are cancelled after `PAYMENT_HOLD_MINUTES` and stock is released. A payment that arrives after expiry is refunded automatically.
 
-**Courier (Shiprocket)** — serviceability and rates per order, create Shiprocket order + shipment, assign AWB (pick a courier), schedule pickup, shipping label, tracking refresh, tracking webhook that moves orders to shipped / out for delivery / delivered (COD marked paid on delivery) and RTO to return-requested, cancel shipment when an order is cancelled.
+**Courier (Shipway)** — serviceability and rates per order, create Shipway order + shipment, assign AWB (pick a courier), schedule pickup / manifest, shipping label, tracking refresh, tracking webhook that moves orders to shipped / out for delivery / delivered (COD marked paid on delivery) and RTO to return-requested, cancel shipment when an order is cancelled.
 
 **Offline stores** — any number of stores and warehouses, each with its own stock. One location ships online orders. POS billing: barcode/SKU scan or name search, quantity, flat discount or coupon, customer mobile/GSTIN, split payment (cash/UPI/card) with change, 80 mm printable receipt and A4 GST invoice, returns with refund, day-end summary with expected cash in drawer. Stock transfers (dispatch → receive), stock in/out/count adjustments, low-stock alerts, stock ledger, stock value at cost.
 
@@ -48,13 +48,13 @@ Demo logins (password `Demo@1234`):
 
 Coupons in the demo: `WELCOME10`, `FLAT100`, `FREESHIP`.
 
-Without Razorpay/Shiprocket keys the app runs in **demo mode** (never in production): online payment is simulated with a confirm dialog, shipments get `DEMO…` AWBs and the order page has buttons to simulate courier scans.
+Without Razorpay/Shipway keys the app runs in **demo mode** (never in production): online payment is simulated with a confirm dialog, shipments get `SWDEMO…` AWBs and the order page has buttons to simulate courier scans.
 
 ## Going live
 
 1. Set `NODE_ENV=production`, a long random `JWT_SECRET`, `MONGO_URI`, `PUBLIC_URL`, `CLIENT_ORIGIN`.
 2. **Razorpay**: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`. Add a webhook to `https://<domain>/api/webhooks/razorpay` for `payment.captured` and `payment.failed`, and set `RAZORPAY_WEBHOOK_SECRET`.
-3. **Shiprocket**: create an API user (Settings → API) and set `SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD`. In Admin → Stores & warehouses, set the warehouse's *Shiprocket pickup location name* exactly as in Shiprocket. Add a tracking webhook to `https://<domain>/api/webhooks/courier` with a token and set the same value in `SHIPROCKET_WEBHOOK_TOKEN` (sent as `x-api-key`).
+3. **Shipway**: set `SHIPWAY_EMAIL` and `SHIPWAY_LICENSE_KEY` (from Shipway dashboard). Optionally set `SHIPWAY_WAREHOUSE_ID` (or per-location *Shipway warehouse ID* in Admin → Stores & warehouses). Add a tracking webhook to `https://<domain>/api/webhooks/courier` with a token and set the same value in `SHIPWAY_WEBHOOK_TOKEN` (sent as `x-api-key`).
 4. **Email** (order confirmations, shipping updates, password reset): `SMTP_*`. Without it, emails are logged.
 5. Create the owner account: `ADMIN_EMAIL=… ADMIN_PASSWORD=… npm --prefix server run create:admin` (or `create:admin:dist` in the Docker image), then sign in and add stores, categories, products and staff.
 

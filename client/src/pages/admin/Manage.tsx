@@ -906,10 +906,10 @@ export function SettingsPage() {
             </div>
             <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
               <div>
-                <div className="text-sm font-semibold text-slate-800">Shiprocket</div>
-                <div className="text-xs text-slate-500">Webhook {providers.shiprocketWebhook ? 'configured' : 'not configured'}</div>
+                <div className="text-sm font-semibold text-slate-800">Shipway</div>
+                <div className="text-xs text-slate-500">Webhook {providers.shipwayWebhook ? 'configured' : 'not configured'}</div>
               </div>
-              <Badge status={providers.shiprocket === 'live' ? 'paid' : 'pending'}>{providers.shiprocket}</Badge>
+              <Badge status={providers.shipway === 'live' ? 'paid' : 'pending'}>{providers.shipway}</Badge>
             </div>
           </div>
         </div>

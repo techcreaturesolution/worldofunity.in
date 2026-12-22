@@ -19,8 +19,8 @@ const locationSchema = new mongoose.Schema(
     image: { type: String, default: '' },
     /** Exactly one location ships online orders. */
     fulfilsOnline: { type: Boolean, default: false },
-    /** Pickup location nickname as registered in Shiprocket. */
-    shiprocketPickup: { type: String, default: '' },
+    /** Pickup warehouse ID as registered in Shipway. */
+    shipwayWarehouseId: { type: String, default: '' },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },

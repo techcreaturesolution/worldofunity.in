@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { env, razorpayLive, shiprocketLive } from '../config/env.js';
+import { env, razorpayLive, shipwayLive } from '../config/env.js';
 import { requirePerm } from '../middleware/auth.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { ALL_PERMISSIONS, PERMISSION_LABELS, PERMISSIONS, type Permission } from '../models/constants.js';
@@ -49,7 +49,7 @@ r.get('/dashboard', requirePerm(PERMISSIONS.DASHBOARD), async (req, res) => {
     online: rows.find((x) => x._id === 'online') || { revenue: 0, orders: 0 },
     pos: rows.find((x) => x._id === 'pos') || { revenue: 0, orders: 0 },
   });
-  res.json({ today: sum(today), month: sum(month), daily, pendingShipments: pending, lowStock, topProducts, recent, pendingReviews, returns, customers, providers: { razorpay: razorpayLive() ? 'live' : 'demo', shiprocket: shiprocketLive() ? 'live' : 'demo', email: env.smtp.host ? 'smtp' : 'console' } });
+  res.json({ today: sum(today), month: sum(month), daily, pendingShipments: pending, lowStock, topProducts, recent, pendingReviews, returns, customers, providers: { razorpay: razorpayLive() ? 'live' : 'demo', shipway: shipwayLive() ? 'live' : 'demo', email: env.smtp.host ? 'smtp' : 'console' } });
 });
 
 r.get('/reports/sales', requirePerm(PERMISSIONS.REPORTS), async (req, res) => {
@@ -275,7 +275,7 @@ const settingsInput = z.object({
   social: z.object({ instagram: z.string().max(200).default(''), facebook: z.string().max(200).default(''), whatsapp: z.string().max(20).default('') }),
 });
 r.get('/settings', requirePerm(PERMISSIONS.SETTINGS), async (_req, res) => {
-  res.json({ settings: await getSettings(), providers: { razorpay: razorpayLive() ? 'live' : env.demoMode ? 'demo' : 'off', shiprocket: shiprocketLive() ? 'live' : env.demoMode ? 'demo' : 'off', razorpayWebhook: Boolean(env.razorpay.webhookSecret), shiprocketWebhook: Boolean(env.shiprocket.webhookToken) } });
+  res.json({ settings: await getSettings(), providers: { razorpay: razorpayLive() ? 'live' : env.demoMode ? 'demo' : 'off', shipway: shipwayLive() ? 'live' : env.demoMode ? 'demo' : 'off', razorpayWebhook: Boolean(env.razorpay.webhookSecret), shipwayWebhook: Boolean(env.shipway.webhookToken) } });
 });
 r.put('/settings', requirePerm(PERMISSIONS.SETTINGS), async (req, res) => {
   const body = settingsInput.parse(req.body);

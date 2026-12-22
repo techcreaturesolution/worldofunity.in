@@ -400,8 +400,8 @@ export default function Home() {
         <div className="relative overflow-hidden rounded-[28px] bg-[#C6522C] p-8 text-white shadow-sm md:p-12">
           <div className="relative grid items-center gap-6 md:grid-cols-2">
             <div>
-              <h2 className="text-3xl font-extrabold">Get 10% off your first order</h2>
-              <p className="mt-2 text-white/85">Create an account and use code WELCOME10 at checkout. Track orders, save addresses and wishlist favourites.</p>
+              <h2 className="text-3xl font-extrabold">Welcome to {settings?.storeName?.trim() || 'World of Unity'}</h2>
+              <p className="mt-2 text-white/85">Create your free account for faster checkout, live order tracking, saved addresses, and your personal wishlist.</p>
             </div>
             <div className="flex flex-wrap gap-3 md:justify-end">
               <Link to="/register" className="rounded-2xl bg-white px-6 py-3 text-sm font-bold text-[#C6522C] transition hover:bg-[#FAF3EF]">
