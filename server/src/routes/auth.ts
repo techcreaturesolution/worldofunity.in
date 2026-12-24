@@ -4,7 +4,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import { clearAuthCookie, permissionsOf, requireAuth, setAuthCookie, signToken } from '../middleware/auth.js';
+import { clearAuthCookie, optionalAuth, permissionsOf, requireAuth, setAuthCookie, signToken } from '../middleware/auth.js';
 import { getSettings } from '../models/Settings.js';
 import { publicUser, User } from '../models/User.js';
 import { sendMail } from '../services/mail.js';
@@ -49,8 +49,8 @@ r.post('/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-r.get('/me', requireAuth, async (req, res) => {
-  res.json({ user: publicUser(req.user, req.perms) });
+r.get('/me', optionalAuth, async (req, res) => {
+  res.json({ user: req.user ? publicUser(req.user, req.perms) : null });
 });
 
 r.post('/forgot-password', limiter, async (req, res) => {

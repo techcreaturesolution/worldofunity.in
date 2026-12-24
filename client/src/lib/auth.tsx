@@ -58,8 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .get('/auth/me')
       .then((r) => {
-        setUser(r.data.user);
-        writeUserCache(r.data.user);
+        const next = r.data.user ?? null;
+        setUser(next);
+        writeUserCache(next);
       })
       .catch((err) => {
         const status = isAxiosError(err) ? err.response?.status : undefined;
