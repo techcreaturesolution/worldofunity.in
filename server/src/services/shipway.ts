@@ -199,7 +199,12 @@ export async function serviceability(
   deliveryPincode: string,
   weightKg: number,
   cod: boolean,
-): Promise<{ serviceable: boolean; couriers: CourierOption[] }> {
+  dims?: { length?: number; breadth?: number; height?: number },
+): Promise<{ serviceable: boolean; chargeableWeightKg: number; couriers: CourierOption[] }> {
+  const deadKg = Math.max(0.1, Number(weightKg) || 0.5);
+  const hasDims = Boolean(dims?.length && dims?.breadth && dims?.height && dims.length > 0 && dims.breadth > 0 && dims.height > 0);
+  const volKg = hasDims ? (dims!.length! * dims!.breadth! * dims!.height!) / 5000 : 0;
+  const chargeableWeightKg = Math.round(Math.max(deadKg, volKg) * 100) / 100;
   if (!shipwayLive()) {
     demo();
     const ok = /^[1-9]\d{5}$/.test(deliveryPincode);
@@ -207,10 +212,11 @@ export async function serviceability(
     const etd = new Date(Date.now() + days * 86400000).toDateString();
     return {
       serviceable: ok,
+      chargeableWeightKg,
       couriers: ok
         ? [
-            { courierId: 1, name: 'Demo Express (Air)', rate: 75 + Math.round(weightKg * 40), etd, estimatedDays: days, cod, rating: 4.4 },
-            { courierId: 2, name: 'Demo Surface', rate: 45 + Math.round(weightKg * 25), etd: new Date(Date.now() + (days + 2) * 86400000).toDateString(), estimatedDays: days + 2, cod, rating: 4.0 },
+            { courierId: 1, name: 'Demo Express (Air)', rate: 75 + Math.round(chargeableWeightKg * 40), etd, estimatedDays: days, cod, rating: 4.4 },
+            { courierId: 2, name: 'Demo Surface', rate: 45 + Math.round(chargeableWeightKg * 25), etd: new Date(Date.now() + (days + 2) * 86400000).toDateString(), estimatedDays: days + 2, cod, rating: 4.0 },
           ]
         : [],
     };
@@ -220,7 +226,14 @@ export async function serviceability(
     toPincode: deliveryPincode,
     paymentType: cod ? 'cod' : 'prepaid',
     // Shipway's rate API expects weight in kg (unlike POST /v2orders, where order_weight is in grams).
-    weight: String(Math.max(0.1, Number(weightKg) || 0.5)),
+    weight: String(chargeableWeightKg),
+    ...(hasDims
+      ? {
+          length: String(dims!.length),
+          breadth: String(dims!.breadth),
+          height: String(dims!.height),
+        }
+      : {}),
   });
   const data = await call('GET', `/getshipwaycarrierrates?${q}`);
   const list: Json[] = Array.isArray(data?.rate_card)
@@ -234,6 +247,7 @@ export async function serviceability(
           : [];
   return {
     serviceable: list.length > 0,
+    chargeableWeightKg,
     couriers: list.map((c) => ({
       courierId: Number(c.carrier_id ?? c.courier_id ?? 0),
       name: String(c.courier_name ?? c.carrier_name ?? c.name ?? ''),
@@ -252,10 +266,11 @@ export async function createShipment(
   pickup: PickupInfo,
   pkg: { length: number; breadth: number; height: number; weightKg: number },
   customerEmail = '',
+  courierId?: number,
 ) {
   if (!shipwayLive()) {
     demo();
-    return { providerOrderId: `SWDEMO${rand(8)}`, shipmentId: `SWDEMO${rand(9)}` };
+    return { providerOrderId: `SWDEMO${rand(8)}`, shipmentId: `SWDEMO${rand(9)}`, awb: '', labelUrl: '', courier: '' };
   }
   const a = order.shippingAddress!;
   const [first, ...rest] = String(a.name || order.customer?.name || 'Customer').trim().split(/\s+/);
@@ -264,9 +279,11 @@ export async function createShipment(
     order_id: order.number,
     order_date: new Date(order.createdAt as Date).toISOString().slice(0, 19).replace('T', ' '),
     payment_type: order.paymentMethod === 'cod' ? 'C' : 'P',
-    order_total: order.total,
-    discount: order.discount,
-    shipping_cost: order.shippingCharge,
+    order_total: String(order.total),
+    discount: String(order.discount || 0),
+    shipping: String(order.shippingCharge || 0),
+    taxes: String(order.taxTotal || 0),
+    ...(courierId ? { carrier_id: courierId } : {}),
     ...(warehouseId ? { warehouse_id: Number.isNaN(Number(warehouseId)) ? warehouseId : Number(warehouseId) } : {}),
     email: customerEmail || order.customer?.email || '',
     shipping_firstname: first,
@@ -294,10 +311,11 @@ export async function createShipment(
     products: order.items.map((i) => ({
       product: i.variant ? `${i.name} (${i.variant})` : i.name,
       product_code: i.sku,
-      amount: i.qty,
-      price: i.price,
-      discount: i.qty ? Math.round((i.discount / i.qty) * 100) / 100 : 0,
-      tax_rate: i.gstRate,
+      product_quantity: String(i.qty),
+      price: String(i.price),
+      discount: String(i.qty ? Math.round((i.discount / i.qty) * 100) / 100 : 0),
+      tax_rate: String(i.gstRate || 0),
+      tax_title: order.interState ? 'IGST' : 'CGST+SGST',
       hsn_code: i.hsn || '',
     })),
   };
@@ -305,11 +323,13 @@ export async function createShipment(
   const shipwayId = String(data?.order_id ?? data?.shipment_id ?? order.number);
   const awb = String(data?.AWB ?? data?.awb ?? data?.awb_code ?? '');
   const labelUrl = String(data?.shipping_url ?? data?.label_url ?? data?.shipping_label ?? '');
+  const courier = String(data?.courier_name ?? data?.carrier_name ?? (data?.carrier_id ? `Carrier #${data.carrier_id}` : ''));
   return {
     providerOrderId: shipwayId,
     shipmentId: String(data?.shipment_id ?? shipwayId),
     awb,
     labelUrl,
+    courier,
   };
 }
 

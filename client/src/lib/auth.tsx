@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { isAxiosError } from 'axios';
-import { api, TOKEN_KEY, USER_CACHE_KEY } from './api';
+import { api, USER_CACHE_KEY } from './api';
 import type { User } from './types';
 
 interface AuthState {
   user: User | null;
   loading: boolean;
-  setSession: (token: string, user: User) => void;
+  setSession: (user: User) => void;
   updateUser: (user: User) => void;
   logout: () => void;
   can: (perm: string) => boolean;
@@ -16,10 +16,6 @@ const Ctx = createContext<AuthState>({ user: null, loading: true, setSession: ()
 
 function readUserCache(): User | null {
   try {
-    if (!localStorage.getItem(TOKEN_KEY)) {
-      localStorage.removeItem(USER_CACHE_KEY);
-      return null;
-    }
     const raw = localStorage.getItem(USER_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<User>;
@@ -49,11 +45,16 @@ function writeUserCache(u: User | null): void {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => readUserCache());
-  // Only block with loading spinner when a token exists and we have no cached user yet
-  const [loading, setLoading] = useState<boolean>(() => Boolean(localStorage.getItem(TOKEN_KEY)) && !readUserCache());
+  // Only block rendering with spinner when no cached user exists (and let /auth/me confirm the httpOnly cookie).
+  const [loading, setLoading] = useState<boolean>(() => !readUserCache());
 
   useEffect(() => {
-    if (!localStorage.getItem(TOKEN_KEY)) return;
+    // Clean up any legacy bearer token stored before httpOnly cookie migration.
+    try {
+      localStorage.removeItem('wou_token');
+    } catch {
+      // ignore storage errors
+    }
     api
       .get('/auth/me')
       .then((r) => {
@@ -62,9 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         const status = isAxiosError(err) ? err.response?.status : undefined;
-        // Only wipe session when auth is actually rejected (401/403), or if there was no cached user
+        // Only wipe cached profile when auth is actually rejected (401/403).
         if (status === 401 || status === 403 || !readUserCache()) {
-          localStorage.removeItem(TOKEN_KEY);
           writeUserCache(null);
           setUser(null);
         }
@@ -72,8 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const setSession = useCallback((token: string, u: User) => {
-    localStorage.setItem(TOKEN_KEY, token);
+  const setSession = useCallback((u: User) => {
     writeUserCache(u);
     setUser(u);
     setLoading(false);
@@ -83,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
+    api.post('/auth/logout').catch(() => {});
     writeUserCache(null);
     setUser(null);
     setLoading(false);

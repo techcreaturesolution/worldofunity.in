@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { Alert, Field, SuccessConfirmModal } from '../../components/ui';
+import { Alert, Field, PasswordInput, SuccessConfirmModal } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { digitsOnly, EMAIL_RE, validatePassword, validateRegister } from '../../lib/validate';
@@ -104,7 +104,7 @@ export function Login() {
       const r = await api.post('/auth/login', { login: cleanLogin, password });
       const remaining = Math.max(0, 3000 - (Date.now() - started));
       if (remaining > 0) await new Promise((res) => setTimeout(res, remaining));
-      setSession(r.data.token, r.data.user);
+      setSession(r.data.user);
       const dest = safeNext ?? (r.data.user.kind === 'staff' ? (r.data.user.permissions.includes('dashboard.view') ? '/admin' : '/admin/pos') : '/');
       setDone({ name: r.data.user.name, dest });
     } catch (err) {
@@ -129,7 +129,7 @@ export function Login() {
           <input className="input" placeholder="you@example.com or 10-digit mobile" value={login} onChange={(e) => setLogin(e.target.value)} autoFocus required />
         </Field>
         <Field label="Password">
-          <input className="input" type="password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {error && <Alert>{error}</Alert>}
         <button className="btn-primary w-full py-3 text-sm font-bold" disabled={busy}>
@@ -192,7 +192,7 @@ export function Register() {
       });
       const remaining = Math.max(0, 3000 - (Date.now() - started));
       if (remaining > 0) await new Promise((res) => setTimeout(res, remaining));
-      setSession(r.data.token, r.data.user);
+      setSession(r.data.user);
       const dest = safeNext ?? '/';
       setDone({ name: r.data.user.name, dest });
     } catch (err) {
@@ -234,7 +234,7 @@ export function Register() {
           <input className="input" type="email" placeholder="you@example.com" {...f('email')} required />
         </Field>
         <Field label="Password" hint="At least 8 characters">
-          <input className="input" type="password" placeholder="Create a strong password" minLength={8} maxLength={100} {...f('password')} required />
+          <PasswordInput placeholder="Create a strong password" minLength={8} maxLength={100} {...f('password')} required />
         </Field>
         {error && <Alert>{error}</Alert>}
         <button className="btn-primary w-full py-3 text-sm font-bold" disabled={busy}>
@@ -344,7 +344,7 @@ export function ResetPassword() {
     <Box title="Choose a new password">
       <form onSubmit={submit} className="space-y-3">
         <Field label="New password" hint="At least 8 characters">
-          <input className="input" type="password" minLength={8} maxLength={100} value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput minLength={8} maxLength={100} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {error && <Alert>{error}</Alert>}
         <button className="btn-primary w-full" disabled={busy}>

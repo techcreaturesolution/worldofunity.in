@@ -112,9 +112,9 @@ r.post('/:id/cancel', orders, async (req, res) => {
   const { reason } = z.object({ reason: z.string().trim().min(3).max(300) }).parse(req.body);
   const order = await load(req.params.id);
   if (order.channel !== 'online') throw new HttpError(400, 'Use POS return for store sales');
-  await cancelOrder(order, reason, req.user._id);
-  await audit(req, 'order.cancel', 'Order', order._id, `${order.number}: ${reason}`);
-  res.json({ order });
+  const { refundError } = await cancelOrder(order, reason, req.user._id);
+  await audit(req, 'order.cancel', 'Order', order._id, `${order.number}: ${reason}${refundError ? ` (refund failed: ${refundError})` : ''}`);
+  res.json({ order, ...(refundError ? { refundError } : {}) });
 });
 
 r.post('/:id/return', orders, async (req, res) => {
@@ -165,9 +165,25 @@ async function pickupFor(order: OrderDoc) {
 }
 
 r.get('/:id/couriers', shipping, async (req, res) => {
+  const q = z
+    .object({
+      weightKg: z.coerce.number().min(0.05).max(1000).optional(),
+      length: z.coerce.number().min(0.5).max(500).optional(),
+      breadth: z.coerce.number().min(0.5).max(500).optional(),
+      height: z.coerce.number().min(0.5).max(500).optional(),
+    })
+    .parse(req.query);
   const order = await load(req.params.id);
   const loc = await pickupFor(order);
-  res.json(await serviceability(loc.address?.pincode || '', order.shippingAddress?.pincode || '', order.shipment?.weightKg || 0.5, order.paymentMethod === 'cod'));
+  res.json(
+    await serviceability(
+      loc.address?.pincode || '',
+      order.shippingAddress?.pincode || '',
+      q.weightKg || order.shipment?.weightKg || 0.5,
+      order.paymentMethod === 'cod',
+      { length: q.length, breadth: q.breadth, height: q.height },
+    ),
+  );
 });
 
 r.post('/:id/ship', shipping, async (req, res) => {
@@ -189,14 +205,17 @@ r.post('/:id/ship', shipping, async (req, res) => {
   const customer = order.user ? await User.findById(order.user, 'email').lean() : null;
   let createdAwb = '';
   let createdLabelUrl = '';
+  let createdCourier = '';
   if (!order.shipment?.shipmentId) {
-    const created = await createShipment(order, { nickname: loc.name, warehouseId: loc.shipwayWarehouseId || undefined }, pkg, customer?.email || '');
+    // Omit courierId to let Shipway auto-assign its recommended/priority courier.
+    const created = await createShipment(order, { nickname: loc.name, warehouseId: loc.shipwayWarehouseId || undefined }, pkg, customer?.email || '', body.courierId);
     order.set({ 'shipment.provider': 'shipway', 'shipment.providerOrderId': created.providerOrderId, 'shipment.shipmentId': created.shipmentId, 'shipment.weightKg': pkg.weightKg });
     createdAwb = created.awb || '';
     createdLabelUrl = created.labelUrl || '';
+    createdCourier = created.courier || '';
     await order.save();
   }
-  const awb = createdAwb ? { awb: createdAwb, courier: order.shipment?.courier || '' } : await assignAwb(order.shipment!.shipmentId!, body.courierId);
+  const awb = createdAwb ? { awb: createdAwb, courier: createdCourier || order.shipment?.courier || 'Shipway Auto' } : await assignAwb(order.shipment!.shipmentId!, body.courierId);
   order.set({ 'shipment.awb': awb.awb, 'shipment.courier': awb.courier, 'shipment.status': 'AWB ASSIGNED', 'shipment.trackingUrl': order.shipment?.trackingUrl || '' });
   if (body.schedulePickup) {
     await schedulePickup(order.shipment!.shipmentId!);

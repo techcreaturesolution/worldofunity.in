@@ -7,8 +7,13 @@ const auth = () => `Basic ${Buffer.from(`${env.razorpay.keyId}:${env.razorpay.ke
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(`${API}${path}`, { method, headers: { Authorization: auth(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: { description?: string } };
-  if (!r.ok) throw new HttpError(502, `Razorpay: ${data.error?.description || r.statusText}`);
+  const data = (await r.json().catch(() => ({}))) as T & { error?: { code?: string; description?: string; field?: string; reason?: string } };
+  if (!r.ok) {
+    console.error('[razorpay]', method, path, r.status, { body, error: data.error });
+    const extra = [data.error?.field ? `field: ${data.error.field}` : '', data.error?.reason ? `reason: ${data.error.reason}` : ''].filter(Boolean).join(', ');
+    const msg = `${data.error?.description || r.statusText}${extra ? ` (${extra})` : ''}`;
+    throw new HttpError(502, `Razorpay: ${msg}`);
+  }
   return data;
 }
 
@@ -36,7 +41,7 @@ export function verifyWebhookSignature(raw: Buffer, signature: string): boolean 
   return safeEqual(hmac(env.razorpay.webhookSecret, raw), String(signature || ''));
 }
 
-export async function fetchPayment(paymentId: string): Promise<{ id: string; order_id: string; status: string; amount: number; method?: string }> {
+export async function fetchPayment(paymentId: string): Promise<{ id: string; order_id: string; status: string; amount: number; amount_refunded?: number; refund_status?: string | null; method?: string }> {
   return call('GET', `/payments/${encodeURIComponent(paymentId)}`);
 }
 
@@ -45,5 +50,27 @@ export async function refundPayment(paymentId: string, amount: number, notes: Re
     if (!env.demoMode && !paymentId.startsWith('pay_demo_')) throw new HttpError(503, 'Razorpay is not configured');
     return { id: `rfnd_demo_${crypto.randomBytes(6).toString('hex')}`, status: 'processed' };
   }
-  return call('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { amount: toPaise(amount), notes });
+  const cleanId = paymentId.trim();
+  const payment = await fetchPayment(cleanId);
+  if (payment.status === 'authorized') {
+    throw new HttpError(400, 'Razorpay payment is still authorized (not captured). Capture it in Razorpay Dashboard and enable Auto-Capture before refunding.');
+  }
+  if (payment.status === 'refunded' || (payment.amount_refunded ?? 0) >= payment.amount) {
+    throw new HttpError(400, 'This payment has already been fully refunded in Razorpay.');
+  }
+  if (payment.status !== 'captured') {
+    throw new HttpError(400, `Razorpay payment status is "${payment.status}" and cannot be refunded.`);
+  }
+  const remainingPaise = payment.amount - (payment.amount_refunded ?? 0);
+  const amountPaise = Math.min(toPaise(amount), remainingPaise);
+  if (amountPaise <= 0) {
+    throw new HttpError(400, 'No refundable balance remaining on this Razorpay payment.');
+  }
+  const cleanNotes: Record<string, string> = {};
+  for (const [k, v] of Object.entries(notes)) {
+    if (v !== undefined && v !== null && String(v).trim()) cleanNotes[k] = String(v).slice(0, 250);
+  }
+  const payload: Record<string, unknown> = { amount: amountPaise, speed: 'normal' };
+  if (Object.keys(cleanNotes).length) payload.notes = cleanNotes;
+  return call('POST', `/payments/${encodeURIComponent(cleanId)}/refund`, payload);
 }

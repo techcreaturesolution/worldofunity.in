@@ -3,21 +3,13 @@ import axios, { isAxiosError } from 'axios';
 const rawBase = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 const baseURL = rawBase ? (rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`) : '/api';
 
-export const TOKEN_KEY = 'wou_token';
 export const USER_CACHE_KEY = 'wou_user_cache';
-export const api = axios.create({ baseURL });
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
+export const api = axios.create({ baseURL, withCredentials: true });
 
 api.interceptors.response.use(
   (r) => r,
   (err) => {
-    if (err.response?.status === 401 && localStorage.getItem(TOKEN_KEY) && !err.config?.url?.startsWith('/auth/')) {
-      localStorage.removeItem(TOKEN_KEY);
+    if (err.response?.status === 401 && localStorage.getItem(USER_CACHE_KEY) && !err.config?.url?.startsWith('/auth/')) {
       localStorage.removeItem(USER_CACHE_KEY);
       if (!location.pathname.startsWith('/login')) location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
     }

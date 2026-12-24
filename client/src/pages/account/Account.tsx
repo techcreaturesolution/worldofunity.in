@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PasswordInput } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
@@ -28,7 +28,7 @@ export function AccountLayout() {
       isActive ? 'bg-[#C6522C] text-white shadow-sm' : 'text-slate-700 hover:bg-[#FAF3EF] hover:text-[#C6522C]'
     }`;
   return (
-    <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-8 md:grid-cols-[260px_1fr]">
+    <div className={`mx-auto grid items-start gap-6 px-4 py-8 md:grid-cols-[240px_1fr] ${isOrderDetail ? 'max-w-[1440px]' : 'max-w-6xl'}`}>
       <aside className={`h-fit rounded-2xl border border-[#E5D7CE] bg-white p-3 shadow-sm md:sticky md:top-24 ${isOrderDetail ? '' : 'md:mt-12'}`}>
         <div className="mb-3 flex items-center gap-3 border-b border-slate-100 px-2 pb-3 pt-1">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#C6522C] text-sm font-bold text-white">
@@ -163,12 +163,15 @@ export function MyOrder() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {params.get('placed') && o.status !== 'pending_payment' && <Alert kind="success">Thank you! Your order {o.number} has been placed.</Alert>}
       {error && <Alert>{error}</Alert>}
 
-      {/* Order Header & Progress Tracker */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+        {/* Column 2: Order Details */}
+        <div className="min-w-0 space-y-5">
+          {/* Order Header & Progress Tracker */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <Link to="/account" className="mb-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#C6522C] hover:underline">
@@ -372,27 +375,46 @@ export function MyOrder() {
           </div>
         </div>
       </div>
-
-      {/* Order History Timeline */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 text-sm shadow-sm sm:p-6">
-        <div className="mb-4 border-b border-slate-100 pb-2.5 text-sm font-bold text-slate-900">Order timeline</div>
-        <div className="relative space-y-4 pl-6">
-          <div className="absolute bottom-2 left-[7px] top-2 w-0.5 bg-slate-200" />
-          {[...o.timeline].reverse().map((t, i) => (
-            <div key={i} className="relative flex flex-wrap items-baseline justify-between gap-2">
-              <span
-                className={`absolute -left-6 top-1.5 h-3.5 w-3.5 rounded-full border-2 border-white ${
-                  i === 0 ? 'bg-[#C6522C] ring-4 ring-[#C6522C]/20' : 'bg-slate-300'
-                }`}
-              />
-              <div>
-                <span className="font-bold text-slate-900">{label(t.status)}</span>
-                {t.note && <span className="ml-2 text-xs text-slate-500">· {t.note}</span>}
-              </div>
-              <span className="text-xs text-slate-400">{dateTime(t.at)}</span>
-            </div>
-          ))}
         </div>
+
+        {/* Column 3: Order Timeline */}
+        <aside className="rounded-2xl border border-slate-200/80 bg-white p-5 text-sm shadow-sm xl:sticky xl:top-24">
+          <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+            <span className="text-sm font-bold text-slate-900">Order timeline</span>
+            <span className="rounded-full bg-[#FAF3EF] px-2 py-0.5 text-[11px] font-semibold text-[#C6522C]">{o.timeline.length}</span>
+          </div>
+          <ol className="relative space-y-4">
+            {o.timeline.map((t, i) => {
+              const isPaidOnline = o.paymentMethod === 'razorpay' && ['paid', 'partially_refunded', 'refunded'].includes(o.paymentStatus);
+              const displayStatus = t.status === 'pending_payment' && isPaidOnline ? 'payment_paid' : t.status;
+              const displayNote = t.status === 'pending_payment' && isPaidOnline ? 'Paid online via Razorpay' : t.note;
+              const isLatest = i === o.timeline.length - 1;
+              const isError = displayStatus === 'cancelled' || displayStatus === 'refund_failed';
+              const isPending = displayStatus === 'pending_payment';
+              const dot = isError
+                ? 'bg-rose-500 border-rose-500 text-white'
+                : isPending
+                  ? 'bg-white border-slate-300 text-slate-400'
+                  : 'bg-[#C6522C] border-[#C6522C] text-white';
+              const lineColor = isPending ? 'bg-slate-200' : isError ? 'bg-rose-300' : 'bg-[#C6522C]';
+              return (
+                <li key={i} className="relative pl-8 text-xs">
+                  {!isLatest && <span className={`absolute bottom-[-18px] left-[9px] top-5 w-0.5 transition-colors duration-300 ${lineColor}`} />}
+                  <span
+                    className={`absolute left-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-bold leading-none transition-all duration-300 ${dot} ${
+                      isLatest ? (isError ? 'ring-4 ring-rose-500/20' : isPending ? 'ring-4 ring-slate-200' : 'ring-4 ring-[#C6522C]/20') : ''
+                    }`}
+                  >
+                    {isPending ? '' : isError ? '!' : '✓'}
+                  </span>
+                  <div className={`font-bold ${isPending ? 'text-slate-500' : 'text-slate-900'}`}>{label(displayStatus)}</div>
+                  {displayNote && <div className="mt-0.5 break-words leading-relaxed text-slate-600">{displayNote}</div>}
+                  <div className="mt-1 text-[11px] text-slate-400">{dateTime(t.at)}</div>
+                </li>
+              );
+            })}
+          </ol>
+        </aside>
       </div>
 
       <Modal title={modal === 'cancel' ? 'Cancel order' : 'Request a return'} open={Boolean(modal)} onClose={() => setModal(null)}>
@@ -704,8 +726,8 @@ export function Profile() {
     }
     setSavingPw(true);
     try {
-      const r = await api.post('/auth/change-password', pw);
-      if (user && r.data?.token) setSession(r.data.token, user);
+      await api.post('/auth/change-password', pw);
+      if (user) setSession(user);
       setPw({ currentPassword: '', newPassword: '' });
       setMsg({ kind: 'success', text: 'Password changed' });
     } catch (e) {
@@ -767,10 +789,10 @@ export function Profile() {
               </div>
             </div>
             <Field label="Current password">
-              <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" type="password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
+              <PasswordInput className="focus:border-[#C6522C] focus:ring-[#C6522C]/15" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
             </Field>
             <Field label="New password" hint="At least 8 characters">
-              <input className="input focus:border-[#C6522C] focus:ring-[#C6522C]/15" type="password" minLength={8} maxLength={100} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
+              <PasswordInput className="focus:border-[#C6522C] focus:ring-[#C6522C]/15" minLength={8} maxLength={100} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
             </Field>
           </div>
           <button disabled={savingPw} className="mt-5 w-full rounded-xl bg-[#1A1816] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60" onClick={savePw}>

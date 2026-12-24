@@ -55,6 +55,12 @@ export async function markPaid(order: OrderDoc, payment: { paymentId: string; si
   order.paymentStatus = 'paid';
   order.set({ 'razorpay.paymentId': payment.paymentId, 'razorpay.signature': payment.signature });
   order.status = 'placed';
+  for (const t of order.timeline) {
+    if (t.status === 'pending_payment') {
+      t.status = 'payment_paid';
+      t.note = 'Paid online via Razorpay';
+    }
+  }
   pushTimeline(order, 'placed', 'Payment received via Razorpay');
   await order.save();
   await onOrderPlaced(order);
@@ -77,6 +83,15 @@ export async function refundOrder(order: OrderDoc, amount: number, reason: strin
   order.paymentStatus = order.refundedTotal >= order.total ? 'refunded' : 'partially_refunded';
   pushTimeline(order, 'refund', `₹${amount} refunded${ref ? ` (${ref})` : ''}: ${reason}`, by);
   await order.save();
+  if (order.customer?.email) {
+    const s = await getSettings();
+    const timing = method === 'razorpay' ? 'It typically reflects in your original payment method within 5–7 business days.' : 'Please allow a few business days for the transfer to reflect.';
+    await sendMail(
+      order.customer.email,
+      `${s.storeName}: refund of ₹${amount} processed for order ${order.number}`,
+      `Hi ${order.customer.name || ''},\n\nYour refund for order ${order.number} has been processed.\n\nRefund Amount: ₹${amount}\nMethod: ${method === 'razorpay' ? 'Razorpay (original payment method)' : method}${ref ? `\nReference ID: ${ref}` : ''}\nReason: ${reason}\n\n${timing}\n\nView order: ${env.publicUrl}/account/orders/${order._id}`,
+    );
+  }
 }
 
 const CANCELLABLE: OrderStatus[] = ['pending_payment', 'placed', 'confirmed', 'packed'];
@@ -103,11 +118,28 @@ export async function cancelOrder(order: OrderDoc, reason: string, by?: Types.Ob
     order.couponCounted = false;
   }
   await order.save();
-  if (order.paymentStatus === 'paid' && order.paymentMethod === 'razorpay') await refundOrder(order, order.total, 'Order cancelled', by);
+  let refundError = '';
+  if (order.paymentStatus === 'paid' && order.paymentMethod === 'razorpay') {
+    try {
+      await refundOrder(order, order.total, 'Order cancelled', by);
+    } catch (e) {
+      refundError = (e as Error).message || 'Refund failed';
+      console.error('[orders] cancel refund failed', order.number, refundError);
+      pushTimeline(order, 'refund_failed', `Auto-refund failed: ${refundError}`, by);
+      await order.save();
+    }
+  }
   if (!wasPending) {
     const s = await getSettings();
-    await sendMail(order.customer?.email, `${s.storeName}: order ${order.number} cancelled`, `Your order ${order.number} was cancelled: ${reason}.${order.paymentMethod === 'razorpay' && order.paymentStatus !== 'pending' ? ' Your refund has been initiated.' : ''}`);
+    const refundNote =
+      order.paymentMethod === 'razorpay' && order.paymentStatus !== 'pending'
+        ? refundError
+          ? ' Our team has been notified and will process your refund shortly.'
+          : ' Your refund has been initiated.'
+        : '';
+    await sendMail(order.customer?.email, `${s.storeName}: order ${order.number} cancelled`, `Your order ${order.number} was cancelled: ${reason}.${refundNote}`);
   }
+  return { refundError };
 }
 
 /** Cancels Razorpay orders that were never paid and returns their stock. */
@@ -173,6 +205,21 @@ export async function completeReturn(order: OrderDoc, items: { sku: string; qty:
   await order.save();
   const amount = opts.refundAmount ?? round2(value);
   const paid = order.paymentStatus === 'paid' || order.paymentStatus === 'partially_refunded';
+  if (order.channel === 'online' && order.customer?.email) {
+    const s = await getSettings();
+    const returnedSummary = restock
+      .map((r) => {
+        const line = order.items.find((i) => i.sku === r.sku);
+        return `${r.qty} x ${line ? `${line.name}${line.variant ? ` (${line.variant})` : ''}` : r.sku}`;
+      })
+      .join('\n');
+    const refundLine = amount > 0 && paid ? `\nYour refund of ₹${amount} is being processed separately.` : '';
+    await sendMail(
+      order.customer.email,
+      `${s.storeName}: return accepted for order ${order.number}`,
+      `Hi ${order.customer.name || ''},\n\nWe have accepted and received your return for order ${order.number}.\n\nReturned items:\n${returnedSummary}${refundLine}\n\nView order: ${env.publicUrl}/account/orders/${order._id}`,
+    );
+  }
   if (amount > 0 && paid) await refundOrder(order, amount, 'Return', opts.by, opts.refundRef || '');
   return order;
 }

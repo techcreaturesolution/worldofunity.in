@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { CookieOptions, NextFunction, Request, Response } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { ALL_PERMISSIONS, type Permission } from '../models/constants.js';
@@ -6,6 +6,63 @@ import { Role } from '../models/Role.js';
 import { User, type UserDoc } from '../models/User.js';
 import { cached } from '../utils/cache.js';
 import { HttpError } from '../utils/httpError.js';
+
+export const AUTH_COOKIE = 'wou_token';
+
+const UNIT_MS: Record<string, number> = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+function expiresInMs(): number {
+  const v = env.jwtExpiresIn;
+  if (typeof v === 'number') return v * 1000;
+  const m = /^(\d+)([smhd])$/.exec(String(v));
+  return m ? Number(m[1]) * UNIT_MS[m[2]] : 7 * 86_400_000;
+}
+
+function isCrossSiteRequest(req: Request): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    return new URL(origin).hostname !== req.hostname;
+  } catch {
+    return false;
+  }
+}
+
+function cookieOptions(req: Request): CookieOptions {
+  const prod = env.nodeEnv === 'production';
+  const crossSite = prod && isCrossSiteRequest(req);
+  return {
+    httpOnly: true,
+    secure: prod,
+    sameSite: crossSite ? 'none' : 'lax',
+    path: '/',
+  };
+}
+
+export function setAuthCookie(res: Response, token: string, req: Request): void {
+  res.cookie(AUTH_COOKIE, token, { ...cookieOptions(req), maxAge: expiresInMs() });
+}
+
+export function clearAuthCookie(res: Response, req: Request): void {
+  res.clearCookie(AUTH_COOKIE, cookieOptions(req));
+}
+
+function readCookie(req: Request, name: string): string | null {
+  const raw = req.headers.cookie;
+  if (!raw) return null;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k !== name) continue;
+    const v = part.slice(idx + 1).trim();
+    try {
+      return decodeURIComponent(v);
+    } catch {
+      return v;
+    }
+  }
+  return null;
+}
 
 const passwordVersion = (user: Pick<UserDoc, 'passwordChangedAt'>): number => user.passwordChangedAt?.getTime() || 0;
 
@@ -25,7 +82,7 @@ export async function permissionsOf(user: UserDoc): Promise<Permission[]> {
 
 async function resolve(req: Request): Promise<UserDoc | null> {
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  const token = header.startsWith('Bearer ') ? header.slice(7) : readCookie(req, AUTH_COOKIE);
   if (!token) return null;
   let payload: JwtPayload & { pwv?: number };
   try {

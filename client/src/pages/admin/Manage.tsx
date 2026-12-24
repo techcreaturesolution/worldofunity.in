@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, Stars } from '../../components/ui';
+import { Alert, Badge, Empty, Field, Loading, Modal, PageTitle, Pager, PasswordInput, Stars } from '../../components/ui';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useShop } from '../../lib/settings';
@@ -610,7 +610,7 @@ export function StaffUsers() {
                 </select>
               </Field>
               <Field label={edit._id ? 'New password (leave blank to keep)' : 'Initial password'}>
-                <input className="input" type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
+                <PasswordInput value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
               </Field>
               <Field label="Status">
                 <select className="input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
