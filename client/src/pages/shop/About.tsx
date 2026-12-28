@@ -31,25 +31,78 @@ export default function About() {
   return (
     <div className="mx-auto max-w-7xl space-y-10 px-4 py-8">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#C6522C] p-8 text-white shadow-sm md:p-12">
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
-            About World Of Unity
-          </span>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight md:text-4xl">
-            Premium Fashion &amp; Lifestyle Products for Every Generation
-          </h1>
-          <p className="mt-3 text-sm leading-relaxed text-white/90 md:text-base">
-            WORLD OF UNITY is a modern online shopping store offering carefully selected products for kids, fashion, lifestyle, and accessories — including kids wear, newborn wear, ladies wear, toys, ladies footwear, imitation jewellery, and handloom items.
-          </p>
+      <section className="py-2 sm:py-6">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-6">
+            <img
+              src="/aboutheader.webp"
+              alt="World of Unity"
+              className="aspect-[4/4.2] w-full object-cover"
+              fetchPriority="high"
+              decoding="async"
+            />
+          </div>
+          <div className="lg:col-span-6">
+            <div className="text-xs font-semibold text-[#C6522C]">
+              About World Of Unity
+            </div>
+            <h1 className="mt-2.5 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 md:text-4xl lg:text-[42px] lg:leading-[1.15]">
+              Premium Fashion &amp; Lifestyle Products for Every Generation
+            </h1>
+            <div className="mt-5 space-y-3.5 text-sm leading-relaxed text-slate-600 md:text-[15px]">
+              <p>
+                WORLD OF UNITY is an India-based online shopping brand offering carefully selected products for kids, newborn babies, ladies, accessories, toys, footwear, perfumes, imitation jewellery, and handloom items.
+              </p>
+              <p>
+                We focus on quality products, comfortable styles, and customer satisfaction. Our goal is to provide a smooth and trusted online shopping experience with secure online payments and reliable delivery services across India.
+              </p>
+              <p>
+                Every product is selected with attention to quality, affordability, and modern trends so customers can shop confidently from the comfort of their homes.
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-black/10" />
       </section>
 
-      {/* Story + Why Trust Us */}
-      <section className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm sm:p-8 lg:col-span-6">
+      {/* Why Customers Trust Us */}
+      <section className="py-4 sm:py-8">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-6">
+            <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">
+              Why Customers Trust Us
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 md:text-[15px]">
+              Websites in professional use templating systems. Commercial publishing platforms and content management systems ensure show.
+            </p>
+            <div className="mt-6 divide-y divide-slate-200 border-t border-slate-200">
+              {[
+                ['Quality Products', 'We provide carefully selected fashion, lifestyle, and accessories products for all age groups.'],
+                ['Secure Payments', 'All payments are processed securely through trusted online payment gateways.'],
+                ['Fast Shipping', 'We work with reliable courier and logistics partners for safe product delivery across India.'],
+                ['Customer Support', 'Our support team is available to help customers with order and product-related queries.'],
+              ].map(([title, desc]) => (
+                <div key={title} className="py-5">
+                  <h3 className="text-lg font-bold text-slate-900">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="lg:col-span-6">
+            <img
+              src="/customertrust.jpg"
+              alt="Why customers trust World of Unity"
+              className="aspect-[4/4.2] w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Story */}
+      <section>
+        <div className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm sm:p-8">
           <div className="text-xs font-bold uppercase tracking-widest text-[#C6522C]">Who We Are</div>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
             Quality, Comfort &amp; Modern Trends
@@ -66,46 +119,37 @@ export default function About() {
             </p>
           </div>
         </div>
-
-        <div className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm sm:p-8 lg:col-span-6">
-          <div className="text-xs font-bold uppercase tracking-widest text-[#C6522C]">Why Customers Trust Us</div>
-          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Our Promise to Every Shopper</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {[
-              ['Quality Products', 'We provide carefully selected fashion, lifestyle, and accessories products for all age groups.'],
-              ['Secure Payments', 'All payments are processed securely through trusted online payment gateways.'],
-              ['Fast Shipping', 'We work with reliable courier and logistic partners to deliver across India.'],
-              ['Customer Support', 'Our support team is available to help customers with order and product-related queries.'],
-            ].map(([title, desc]) => (
-              <div key={title} className="rounded-xl border border-[#E5D7CE]/80 bg-[#FAF3EF]/60 p-4">
-                <div className="text-sm font-bold text-slate-900">{title}</div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
 
       {/* How We Work & What We Do */}
-      <section className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm sm:p-7">
-          <span className="inline-block rounded-full bg-[#FAF3EF] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#C6522C]">
-            How We Work
-          </span>
-          <h3 className="mt-3 text-xl font-extrabold text-slate-900">Seamless Online &amp; Store Experience</h3>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            WORLD OF UNITY operates as a modern e-commerce store where customers can browse products, place orders securely, and receive deliveries across India. We continuously update our collections based on customer preferences and market trends.
+      <section className="grid gap-8 py-4 sm:py-6 md:grid-cols-2">
+        <div>
+          <img
+            src="/howwework.jpg"
+            alt="How We Work"
+            className="aspect-[16/10] w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+          <h3 className="mt-5 text-xl font-extrabold text-slate-900">How We Work</h3>
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+            WORLD OF UNITY operates as an online ecommerce store where customers can browse products, place orders securely, and receive deliveries across India. We continuously update our collections based on customer preferences and market trends.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#E5D7CE] bg-white p-6 shadow-sm sm:p-7">
-          <span className="inline-block rounded-full bg-[#FAF3EF] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#C6522C]">
-            What We Do
-          </span>
-          <h3 className="mt-3 text-xl font-extrabold text-slate-900">Curated Categories for Everyone</h3>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            We offer products in categories including: Kids Wear, Newborn Wear, Ladies Wear, Toys, Ladies Footwear, Imitation Jewellery, Handloom Items, Perfumes, Fashion and Accessories.
-          </p>
+        <div>
+          <img
+            src="/whatwedo.jpg"
+            alt="What We Do"
+            className="aspect-[16/10] w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+          <h3 className="mt-5 text-xl font-extrabold text-slate-900">What We Do</h3>
+          <div className="mt-2.5 space-y-2.5 text-sm leading-relaxed text-slate-600">
+            <p>We offer products in categories including:</p>
+            <p>Kids Wear, Newborn Wear, Ladies Wear, Toys, Ladies Footwear, Imitation Jewellery, Handloom Items, Perfumes, Fashion and Accessories</p>
+          </div>
         </div>
       </section>
 
