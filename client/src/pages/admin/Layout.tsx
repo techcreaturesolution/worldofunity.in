@@ -8,6 +8,7 @@ const NAV: { to: string; label: string; perm: string; group: string }[] = [
   { to: '/admin', label: 'Dashboard', perm: 'dashboard.view', group: 'Overview' },
   { to: '/admin/reports', label: 'Reports', perm: 'reports.view', group: 'Overview' },
   { to: '/admin/orders', label: 'Online orders', perm: 'orders.manage', group: 'Sales' },
+  { to: '/admin/returns', label: 'Returns', perm: 'orders.manage', group: 'Sales' },
   { to: '/admin/shipments', label: 'Shipments', perm: 'shipping.manage', group: 'Sales' },
   { to: '/admin/customers', label: 'Customers', perm: 'customers.manage', group: 'Sales' },
   { to: '/admin/coupons', label: 'Coupons', perm: 'coupons.manage', group: 'Sales' },

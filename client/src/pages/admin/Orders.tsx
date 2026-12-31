@@ -201,6 +201,7 @@ export function OrderDetail() {
   const { can } = useAuth();
   const [data, setData] = useState<{ order: Order; nextStatuses: string[]; courierDemo: boolean; customerOrders: number } | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [modal, setModal] = useState<'cancel' | 'return' | 'refund' | 'ship' | null>(null);
   const [text, setText] = useState('');
   const [amount, setAmount] = useState('');
@@ -208,6 +209,8 @@ export function OrderDetail() {
   const [returnQty, setReturnQty] = useState<Record<string, number>>({});
   const [couriers, setCouriers] = useState<Courier[] | null>(null);
   const [courierId, setCourierId] = useState<number | undefined>();
+  const [warehouseId, setWarehouseId] = useState('');
+  const [returnWarehouseId, setReturnWarehouseId] = useState('');
   const [pkg, setPkg] = useState({ weightKg: '', length: '', breadth: '', height: '' });
   const [ratesLoading, setRatesLoading] = useState(false);
   const [chargeableKg, setChargeableKg] = useState<number | null>(null);
@@ -258,15 +261,18 @@ export function OrderDetail() {
 
   const run = async (fn: () => Promise<unknown>) => {
     setError('');
+    setNotice('');
     setBusy(true);
     try {
-      const res = (await fn()) as { data?: { refundError?: string } } | undefined;
+      const res = (await fn()) as { data?: { refundError?: string; pickupError?: string; message?: string } } | undefined;
       setModal(null);
       setText('');
       setAmount('');
       setRef('');
       await load();
       if (res?.data?.refundError) setError(`Order cancelled, but auto-refund failed: ${res.data.refundError}`);
+      else if (res?.data?.pickupError) setError(`Shipment & AWB created, but pickup scheduling failed: ${res.data.pickupError}`);
+      else if (res?.data?.message) setNotice(res.data.message);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -274,12 +280,27 @@ export function OrderDetail() {
     }
   };
   const openShip = () => {
+    const locWh = typeof o.location === 'object' && o.location ? o.location.shipwayWarehouseId || '' : '';
     setCouriers(null);
     setCourierId(undefined);
+    setWarehouseId(locWh);
+    setReturnWarehouseId(locWh);
     setChargeableKg(null);
     setRatesError('');
     setPkg({ weightKg: String(o.shipment?.weightKg || 0.5), length: '', breadth: '', height: '' });
     setModal('ship');
+  };
+  const pushWithoutAwb = () => {
+    if (!confirm(`Push order ${o.number} to Shipway without generating an AWB? It will appear in "New / Unassigned".`)) return;
+    run(() =>
+      api.post(`/admin/orders/${id}/ship`, {
+        autoGenerateAWB: false,
+        weightKg: num(pkg.weightKg) || o.shipment?.weightKg || 0.5,
+        length: num(pkg.length),
+        breadth: num(pkg.breadth),
+        height: num(pkg.height),
+      }),
+    );
   };
   const num = (s: string) => (s ? Number(s) : undefined);
 
@@ -295,6 +316,11 @@ export function OrderDetail() {
           </a>
         )}
       </PageTitle>
+      {notice && (
+        <div className="mb-3">
+          <Alert kind="success">{notice}</Alert>
+        </div>
+      )}
       {error && (
         <div className="mb-3">
           <Alert>{error}</Alert>
@@ -318,6 +344,13 @@ export function OrderDetail() {
                 <Alert kind="warn">Return requested: {o.returnRequest.reason}</Alert>
               </div>
             )}
+            {o.shipment?.providerOrderId && !o.shipment?.awb && (
+              <div className="mt-4">
+                <Alert kind="info">
+                  Pushed to Shipway (New / Unassigned — no AWB yet) · Ref: <span className="font-mono font-semibold">{o.shipment.providerOrderId}</span>
+                </Alert>
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 empty:hidden">
               {can('orders.manage') &&
                 data.nextStatuses
@@ -328,9 +361,14 @@ export function OrderDetail() {
                     </button>
                   ))}
               {can('shipping.manage') && ['placed', 'confirmed', 'packed'].includes(o.status) && !o.shipment?.awb && (
-                <button className="btn-primary btn-sm" onClick={openShip}>
-                  Ship with Shipway
-                </button>
+                <>
+                  <button className="btn-primary btn-sm" disabled={busy} onClick={openShip}>
+                    Ship with Shipway (Auto AWB)
+                  </button>
+                  <button className="btn-outline btn-sm" disabled={busy} onClick={pushWithoutAwb}>
+                    Push Order (Without AWB)
+                  </button>
+                </>
               )}
               {can('shipping.manage') && o.shipment?.awb && !o.shipment.pickupScheduled && (
                 <button className="btn-outline btn-sm" onClick={() => run(() => api.post(`/admin/orders/${id}/pickup`))}>
@@ -754,6 +792,14 @@ export function OrderDetail() {
             <Alert>{ratesError}</Alert>
           </div>
         )}
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Warehouse ID (for Auto AWB)" hint="Numeric Shipway pickup warehouse ID">
+            <input className="input" placeholder="e.g. 6430" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} />
+          </Field>
+          <Field label="Return Warehouse ID (for Auto AWB)" hint="Numeric Shipway return/RTO warehouse ID">
+            <input className="input" placeholder="e.g. 6430" value={returnWarehouseId} onChange={(e) => setReturnWarehouseId(e.target.value)} />
+          </Field>
+        </div>
         {!couriers ? (
           <Loading />
         ) : couriers.length === 0 ? (
@@ -771,26 +817,15 @@ export function OrderDetail() {
                 </tr>
               </thead>
               <tbody>
-                <tr className={`cursor-pointer ${courierId === undefined ? 'bg-brand-50/60' : ''}`} onClick={() => setCourierId(undefined)}>
-                  <td>
-                    <input type="radio" checked={courierId === undefined} readOnly />
-                  </td>
-                  <td>
-                    <div className="font-semibold text-slate-900">Auto (Shipway recommended)</div>
-                    <div className="text-xs text-slate-500">Uses your Shipway priority / cheapest rule</div>
-                  </td>
-                  <td className="text-xs text-slate-500">
-                    {couriers.length > 0 ? `From ${inr(Math.min(...couriers.map((x) => x.rate)))}` : 'Auto'}
-                  </td>
-                  <td className="text-xs text-slate-500">Auto</td>
-                  <td className="text-xs text-slate-500">Auto</td>
-                </tr>
                 {couriers.map((c) => (
-                  <tr key={c.courierId} className="cursor-pointer" onClick={() => setCourierId(c.courierId)}>
+                  <tr key={c.courierId} className={`cursor-pointer ${courierId === c.courierId ? 'bg-brand-50/60' : ''}`} onClick={() => setCourierId(c.courierId)}>
                     <td>
                       <input type="radio" checked={courierId === c.courierId} readOnly />
                     </td>
-                    <td>{c.name}</td>
+                    <td>
+                      <div className="font-medium text-slate-900">{c.name}</div>
+                      <div className="text-[11px] text-slate-500">carrier_id: {c.courierId}</div>
+                    </td>
                     <td>{inr(c.rate)}</td>
                     <td>
                       {c.estimatedDays} days {c.etd && <span className="text-xs text-slate-500">({c.etd})</span>}
@@ -802,13 +837,42 @@ export function OrderDetail() {
             </table>
           </div>
         )}
-        <button
-          className="btn-primary mt-4 w-full sm:w-auto"
-          disabled={busy || ratesLoading || !couriers?.length}
-          onClick={() => run(() => api.post(`/admin/orders/${id}/ship`, { ...(courierId ? { courierId } : {}), weightKg: num(pkg.weightKg), length: num(pkg.length), breadth: num(pkg.breadth), height: num(pkg.height), schedulePickup: true }))}
-        >
-          {busy ? 'Creating…' : 'Create shipment, assign AWB and schedule pickup'}
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            className="btn-primary w-full sm:w-auto"
+            disabled={
+              busy ||
+              ratesLoading ||
+              !couriers?.length ||
+              (!data.courierDemo && (!courierId || !warehouseId.trim() || !returnWarehouseId.trim()))
+            }
+            onClick={() =>
+              run(() =>
+                api.post(`/admin/orders/${id}/ship`, {
+                  autoGenerateAWB: true,
+                  carrier_id: courierId,
+                  warehouse_id: warehouseId.trim() || undefined,
+                  return_warehouse_id: returnWarehouseId.trim() || undefined,
+                  weightKg: num(pkg.weightKg),
+                  length: num(pkg.length),
+                  breadth: num(pkg.breadth),
+                  height: num(pkg.height),
+                  schedulePickup: true,
+                }),
+              )
+            }
+          >
+            {busy ? 'Creating…' : 'Ship with Shipway (Auto AWB)'}
+          </button>
+          <button
+            type="button"
+            className="btn-outline w-full sm:w-auto"
+            disabled={busy}
+            onClick={pushWithoutAwb}
+          >
+            Push Order (Without AWB)
+          </button>
+        </div>
       </Modal>
     </div>
   );

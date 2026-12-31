@@ -166,6 +166,124 @@ export interface Quote {
   total: number;
 }
 
+export interface ReturnReason {
+  id: string;
+  label: string;
+}
+
+export interface ReturnItem {
+  product: string;
+  sku: string;
+  name: string;
+  variant: string;
+  image: string;
+  qty: number;
+  price: number;
+  discount: number;
+  gstRate: number;
+  total: number;
+  reasonId: string;
+  reasonText: string;
+  notes: string;
+  photos: string[];
+}
+
+export interface ReturnRequest {
+  _id: string;
+  number: string;
+  order:
+    | string
+    | {
+        _id: string;
+        number: string;
+        status: string;
+        paymentMethod: string;
+        paymentStatus: string;
+        total: number;
+        refundedTotal?: number;
+        razorpay?: { orderId?: string; paymentId?: string };
+        deliveredAt?: string;
+        shipment?: Order['shipment'];
+        location?: string;
+      };
+  orderNumber: string;
+  user: string;
+  customer?: { name?: string; email?: string; mobile?: string };
+  status:
+    | 'REQUESTED'
+    | 'APPROVING'
+    | 'REJECTED'
+    | 'PICKUP_SCHEDULED'
+    | 'OUT_FOR_PICKUP'
+    | 'SHIPMENT_PICKED_UP'
+    | 'IN_TRANSIT'
+    | 'AT_WAREHOUSE'
+    | 'QC_PASSED'
+    | 'QC_FAILED'
+    | 'PICKUP_QC_FAILED'
+    | 'SENDING_BACK'
+    | 'SENT_BACK'
+    | 'REFUNDING'
+    | 'REFUNDED'
+    | 'CANCELLED'
+    | 'CLOSED';
+  statusSeq: number;
+  items: ReturnItem[];
+  pickupAddress?: Address & { country?: string };
+  paymentMethod: string;
+  doorstepQc: boolean;
+  qcRefImages: string[];
+  rejectReason?: string;
+  manualCheckRequired?: boolean;
+  manualCheckNote?: string;
+  shipway?: {
+    rmaNo?: string;
+    awb?: string;
+    carrierId?: string;
+    courier?: string;
+    labelUrl?: string;
+    trackingUrl?: string;
+    status?: string;
+    events?: { status: string; location: string; at: string; key?: string }[];
+  };
+  qc?: {
+    kind?: 'doorstep' | 'warehouse';
+    result?: 'pass' | 'fail';
+    remarks?: string;
+    photos?: string[];
+    at?: string;
+    by?: string | { name: string };
+  };
+  sendBack?: {
+    providerOrderId?: string;
+    shipmentId?: string;
+    awb?: string;
+    courier?: string;
+    labelUrl?: string;
+    trackingUrl?: string;
+    status?: string;
+    chargeAmount?: number;
+    events?: { status: string; location: string; at: string }[];
+    at?: string;
+  };
+  refund?: {
+    idempotencyKey?: string;
+    amount?: number;
+    ref?: string;
+    status?: string;
+    error?: string;
+    at?: string;
+    by?: string | { name: string };
+  };
+  restocked?: boolean;
+  timeline: { status: string; note: string; at: string; by?: string | { name: string } }[];
+  approvedAt?: string;
+  deliveredAt?: string;
+  closedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StoreSettings {
   storeName: string;
   tagline: string;

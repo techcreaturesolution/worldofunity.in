@@ -9,6 +9,7 @@ import { HttpError } from '../utils/httpError.js';
 type Json = any;
 
 function authHeader(): string {
+  if (env.shipway.authToken) return `Basic ${env.shipway.authToken}`;
   const token = Buffer.from(`${env.shipway.email}:${env.shipway.licenseKey}`).toString('base64');
   return `Basic ${token}`;
 }
@@ -56,6 +57,7 @@ export interface CourierOption {
 export interface PickupInfo {
   nickname: string;
   warehouseId?: string | number;
+  returnWarehouseId?: string | number;
 }
 
 export interface ShipwayWarehouse {
@@ -177,7 +179,9 @@ export async function listCarriers(carrierId?: number | string): Promise<Json[]>
   const q = carrierId ? `?carrierid=${encodeURIComponent(String(carrierId))}` : '';
   const data = await call('GET', `/getcarrier${q}`);
   const rows = data?.message ?? data?.data ?? data?.carriers ?? data;
-  return Array.isArray(rows) ? rows : rows ? [rows] : [];
+  if (Array.isArray(rows)) return rows;
+  if (rows && typeof rows === 'object') return Object.values(rows);
+  return [];
 }
 
 /** Checks if a single delivery pincode is serviceable (`GET /pincodeserviceable`). */
@@ -260,31 +264,81 @@ export async function serviceability(
   };
 }
 
-/** Creates an order/shipment in Shipway via POST /v2orders. */
+function extractShipmentFields(data: Json, fallbackOrderId: string) {
+  const candidates: Json[] = [data, data?.message, data?.response, data?.data].filter(
+    (x) => x && typeof x === 'object' && !Array.isArray(x),
+  );
+  const pick = (...keys: string[]) => {
+    for (const c of candidates) {
+      for (const k of keys) {
+        const v = c[k];
+        if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+      }
+    }
+    return '';
+  };
+  const providerOrderId = pick('order_id', 'shipment_id') || fallbackOrderId;
+  const shipmentId = pick('shipment_id') || providerOrderId;
+  const awb = pick('AWB', 'awb', 'awb_code');
+  const labelUrl = pick('shipping_url', 'label_url', 'shipping_label');
+  const carrierId = pick('carrier_id');
+  const courier = pick('courier_name', 'carrier_name') || (carrierId ? `Carrier #${carrierId}` : '');
+  const awbResp = data?.awb_response;
+  const awbError =
+    awbResp && awbResp.success === false
+      ? Array.isArray(awbResp.error)
+        ? awbResp.error.map(String).join('; ')
+        : typeof awbResp.error === 'string'
+          ? awbResp.error
+          : typeof awbResp.message === 'string'
+            ? awbResp.message
+            : ''
+      : '';
+  return { providerOrderId, shipmentId, awb, labelUrl, courier, awbError };
+}
+
+/**
+ * Creates or pushes an order in Shipway via `POST /v2orders`.
+ * - When `autoGenerateAWB === true`: includes `carrier_id`, `warehouse_id`, and `return_warehouse_id` to book shipment + auto-generate AWB/label.
+ * - When `autoGenerateAWB === false`: strictly omits `carrier_id`, `warehouse_id`, and `return_warehouse_id` so the order stays in "New / Unassigned".
+ */
 export async function createShipment(
   order: OrderDoc,
   pickup: PickupInfo,
   pkg: { length: number; breadth: number; height: number; weightKg: number },
   customerEmail = '',
   courierId?: number,
+  options?: { autoGenerateAWB?: boolean },
 ) {
+  const autoGenerateAWB = options?.autoGenerateAWB ?? true;
   if (!shipwayLive()) {
     demo();
-    return { providerOrderId: `SWDEMO${rand(8)}`, shipmentId: `SWDEMO${rand(9)}`, awb: '', labelUrl: '', courier: '' };
+    return { providerOrderId: `SWDEMO${rand(8)}`, shipmentId: `SWDEMO${rand(9)}`, awb: '', labelUrl: '', courier: '', awbError: '' };
   }
   const a = order.shippingAddress!;
   const [first, ...rest] = String(a.name || order.customer?.name || 'Customer').trim().split(/\s+/);
   const warehouseId = pickup.warehouseId ?? (env.shipway.warehouseId || undefined);
-  const body = {
+  const returnWarehouseId = pickup.returnWarehouseId ?? warehouseId;
+
+  if (autoGenerateAWB) {
+    const missing: string[] = [];
+    if (!courierId) missing.push('carrier_id');
+    if (!warehouseId) missing.push('warehouse_id');
+    if (!returnWarehouseId) missing.push('return_warehouse_id');
+    if (missing.length) {
+      throw new HttpError(400, `Missing required field(s) for Auto AWB: ${missing.join(', ')}`);
+    }
+  }
+
+  const body: Record<string, unknown> = {
     order_id: order.number,
     order_date: new Date(order.createdAt as Date).toISOString().slice(0, 19).replace('T', ' '),
     payment_type: order.paymentMethod === 'cod' ? 'C' : 'P',
     order_total: String(order.total),
     discount: String(order.discount || 0),
     shipping: String(order.shippingCharge || 0),
+    gift_card_amt: '0',
     taxes: String(order.taxTotal || 0),
-    ...(courierId ? { carrier_id: courierId } : {}),
-    ...(warehouseId ? { warehouse_id: Number.isNaN(Number(warehouseId)) ? warehouseId : Number(warehouseId) } : {}),
     email: customerEmail || order.customer?.email || '',
     shipping_firstname: first,
     shipping_lastname: rest.join(' '),
@@ -319,18 +373,17 @@ export async function createShipment(
       hsn_code: i.hsn || '',
     })),
   };
+
+  if (autoGenerateAWB) {
+    body.carrier_id = Number(courierId);
+    body.warehouse_id = String(warehouseId);
+    body.return_warehouse_id = String(returnWarehouseId);
+  }
+
+  console.log('[shipway] v2orders request:', JSON.stringify({ order_id: body.order_id, autoGenerateAWB, hasCarrier: 'carrier_id' in body, hasWarehouse: 'warehouse_id' in body, hasReturnWarehouse: 'return_warehouse_id' in body }));
   const data = await call('POST', '/v2orders', body);
-  const shipwayId = String(data?.order_id ?? data?.shipment_id ?? order.number);
-  const awb = String(data?.AWB ?? data?.awb ?? data?.awb_code ?? '');
-  const labelUrl = String(data?.shipping_url ?? data?.label_url ?? data?.shipping_label ?? '');
-  const courier = String(data?.courier_name ?? data?.carrier_name ?? (data?.carrier_id ? `Carrier #${data.carrier_id}` : ''));
-  return {
-    providerOrderId: shipwayId,
-    shipmentId: String(data?.shipment_id ?? shipwayId),
-    awb,
-    labelUrl,
-    courier,
-  };
+  console.log('[shipway] v2orders response:', JSON.stringify(data));
+  return extractShipmentFields(data, order.number);
 }
 
 /**
@@ -346,10 +399,9 @@ export async function assignAwb(shipmentId: string, courierId?: number): Promise
     order_id: shipmentId,
     ...(courierId ? { carrier_id: courierId } : {}),
   });
-  const awb = String(data?.AWB ?? data?.awb ?? data?.awb_code ?? data?.message?.AWB ?? data?.message?.awb ?? '');
-  const courier = String(data?.courier_name ?? data?.carrier_name ?? data?.message?.courier_name ?? '');
-  if (!awb) throw new HttpError(502, `Shipway did not return an AWB: ${data?.message || 'verify endpoint/carrier in Shipway API docs'}`);
-  return { awb, courier };
+  const parsed = extractShipmentFields(data, shipmentId);
+  if (!parsed.awb) throw new HttpError(502, `Shipway did not return an AWB: ${data?.message || 'verify endpoint/carrier in Shipway API docs'}`);
+  return { awb: parsed.awb, courier: parsed.courier };
 }
 
 /** Creates an order manifest / schedules pickup (`POST /Createmanifest/`). */
@@ -411,5 +463,295 @@ export function mapCourierStatus(status: string): 'shipped' | 'out_for_delivery'
   if (/OUT FOR DELIVERY/.test(s)) return 'out_for_delivery';
   if (/^DELIVERED$|^DELIVERED\b/.test(s)) return 'delivered';
   if (/PICKED UP|IN TRANSIT|SHIPPED|REACHED|DISPATCHED|MANIFESTED/.test(s)) return 'shipped';
+  return undefined;
+}
+
+/* ---------- Returns / Reverse Pickup APIs ---------- */
+
+export interface ShipwayReason {
+  id: string;
+  label: string;
+}
+
+const DEMO_RETURN_REASONS: ShipwayReason[] = [
+  { id: '1', label: 'Damaged product' },
+  { id: '2', label: 'Wrong item received' },
+  { id: '3', label: 'Size / fit issue' },
+  { id: '4', label: 'Quality not as expected' },
+  { id: '5', label: 'Missing parts or accessories' },
+];
+
+const DEMO_REJECT_REASONS: ShipwayReason[] = [
+  { id: '1', label: 'Item used or tags removed' },
+  { id: '2', label: 'Return window expired' },
+  { id: '3', label: 'Non-returnable category item' },
+  { id: '4', label: 'Insufficient proof / photos' },
+  { id: '5', label: 'Duplicate return request' },
+];
+
+function normalizeReasons(data: Json): ShipwayReason[] {
+  const raw = data?.message ?? data?.reasons ?? data?.data ?? data?.response ?? data;
+  const rows: Json[] = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.entries(raw).map(([k, v]) => (typeof v === 'string' ? { id: k, reason: v } : { id: k, ...(v as object) })) : [];
+  return rows
+    .map((r, i) => ({
+      id: String(r?.id ?? r?.reason_id ?? r?.return_reason_id ?? r?.reject_reason_id ?? i + 1),
+      label: String(r?.reason ?? r?.title ?? r?.name ?? r?.label ?? r?.description ?? '').trim(),
+    }))
+    .filter((r) => Boolean(r.label));
+}
+
+/** Fetches return reason options from Shipway (`GET /Getreturnreasons`). */
+export async function getReturnReasons(): Promise<ShipwayReason[]> {
+  if (!shipwayLive()) {
+    demo();
+    return DEMO_RETURN_REASONS;
+  }
+  try {
+    const data = await call('GET', '/Getreturnreasons');
+    const list = normalizeReasons(data);
+    return list.length ? list : DEMO_RETURN_REASONS;
+  } catch (e) {
+    console.error('[shipway] Getreturnreasons failed, using fallback:', (e as Error).message);
+    return DEMO_RETURN_REASONS;
+  }
+}
+
+/** Fetches admin reject reason options from Shipway (`GET /getrejectreasons`). */
+export async function getRejectReasons(): Promise<ShipwayReason[]> {
+  if (!shipwayLive()) {
+    demo();
+    return DEMO_REJECT_REASONS;
+  }
+  try {
+    const data = await call('GET', '/getrejectreasons');
+    const list = normalizeReasons(data);
+    return list.length ? list : DEMO_REJECT_REASONS;
+  } catch (e) {
+    console.error('[shipway] getrejectreasons failed, using fallback:', (e as Error).message);
+    return DEMO_REJECT_REASONS;
+  }
+}
+
+/** Detects network/timeout errors where Shipway may have accepted the write despite no response. */
+export function isShipwayTimeoutError(err: unknown): boolean {
+  const e = err as { name?: string; message?: string; cause?: { code?: string } };
+  const msg = String(e?.message || '').toUpperCase();
+  const code = String(e?.cause?.code || '').toUpperCase();
+  return e?.name === 'AbortError' || e?.name === 'TimeoutError' || msg.includes('TIMED OUT') || msg.includes('TIMEOUT') || msg.includes('FETCH FAILED') || ['ETIMEDOUT', 'ECONNRESET', 'UND_ERR_HEADERS_TIMEOUT'].includes(code);
+}
+
+const SHIPWAY_ALLOWED_MEDIA_EXT = /\.(jpe?g|png|gif|mp4)(\?.*)?$/i;
+
+/**
+ * Shipway Createreturns only accepts absolute http(s) URLs ending in jpg, jpeg, png, gif, or mp4.
+ * Converts Cloudinary image URLs (e.g. .webp) to .jpg and drops relative/unsupported paths.
+ */
+function sanitizeShipwayMediaUrls(urls: string[] = []): string[] {
+  const out: string[] = [];
+  for (const raw of urls) {
+    let url = String(raw || '').trim();
+    if (!url || !/^https?:\/\//i.test(url)) continue;
+    if (url.includes('res.cloudinary.com') && url.includes('/upload/') && !SHIPWAY_ALLOWED_MEDIA_EXT.test(url)) {
+      const [base, query] = url.split('?');
+      const jpgBase = `${base.replace(/\.[a-z0-9]+$/i, '')}.jpg`;
+      url = query ? `${jpgBase}?${query}` : jpgBase;
+    }
+    if (SHIPWAY_ALLOWED_MEDIA_EXT.test(url)) out.push(url);
+  }
+  return out;
+}
+
+/** Creates a prepaid reverse pickup / return order on Shipway (`POST /Createreturns`). */
+export async function createReturnShipment(input: {
+  orderNumber: string;
+  orderDate: Date;
+  orderTotal: number;
+  discount: number;
+  shipping: number;
+  taxes: number;
+  interState: boolean;
+  email: string;
+  warehouseId?: string | number;
+  carrierId?: string | number;
+  refundPaymentId?: string;
+  doorstepQc: boolean;
+  qcCheckUrls?: string[];
+  pickupAddress: { name?: string; phone?: string; line1?: string; line2?: string; landmark?: string; city?: string; state?: string; pincode?: string; country?: string };
+  pkg: { weightKg: number; length: number; breadth: number; height: number };
+  products: {
+    name: string;
+    sku: string;
+    qty: number;
+    price: number;
+    discount: number;
+    gstRate: number;
+    reasonId: string;
+    photos: string[];
+    notes: string;
+    variant: string;
+  }[];
+}): Promise<{ rmaNo: string; awb: string; courier: string; labelUrl: string; trackingUrl: string; raw: Json }> {
+  if (!shipwayLive()) {
+    demo();
+    return {
+      rmaNo: `SWRMA${rand(7)}`,
+      awb: `SWREVAWB${rand(8)}`,
+      courier: input.carrierId ? `Carrier #${input.carrierId}` : 'Demo Reverse Express',
+      labelUrl: '',
+      trackingUrl: '',
+      raw: { demo: true },
+    };
+  }
+  const a = input.pickupAddress;
+  const [first, ...rest] = String(a.name || 'Customer').trim().split(/\s+/);
+  const body: Record<string, unknown> = {
+    order_id: input.orderNumber,
+    return_order_status: 'R',
+    carrier_id: input.carrierId ? String(input.carrierId) : '',
+    return_warehouse_id: input.warehouseId ? String(input.warehouseId) : env.shipway.warehouseId ? String(env.shipway.warehouseId) : '',
+    refund_payment_id: input.refundPaymentId || '',
+    products: input.products.map((p) => ({
+      product: p.variant ? `${p.name} (${p.variant})` : p.name,
+      price: String(p.price),
+      product_code: p.sku,
+      amount: String(p.qty),
+      discount: String(p.discount || 0),
+      tax_rate: String(p.gstRate || 0),
+      tax_title: input.interState ? 'IGST' : 'CGST+SGST',
+      return_reason_id: p.reasonId || '',
+      return_products_images: sanitizeShipwayMediaUrls(p.photos || []),
+      customer_notes: p.notes || '',
+      variants: p.variant || '',
+    })),
+    discount: String(input.discount || 0),
+    shipping: String(input.shipping || 0),
+    order_total: String(input.orderTotal),
+    gift_card_amt: '0',
+    taxes: String(input.taxes || 0),
+    payment_type: 'P',
+    email: input.email || '',
+    billing_address: a.line1 || '',
+    billing_address2: [a.line2, a.landmark].filter(Boolean).join(', '),
+    billing_city: a.city || '',
+    billing_state: a.state || '',
+    billing_country: a.country || 'India',
+    billing_firstname: first,
+    billing_lastname: rest.join(' '),
+    billing_phone: a.phone || '',
+    billing_zipcode: a.pincode || '',
+    shipping_address: a.line1 || '',
+    shipping_address2: [a.line2, a.landmark].filter(Boolean).join(', '),
+    shipping_city: a.city || '',
+    shipping_state: a.state || '',
+    shipping_country: a.country || 'India',
+    shipping_firstname: first,
+    shipping_lastname: rest.join(' '),
+    shipping_phone: a.phone || '',
+    shipping_zipcode: a.pincode || '',
+    order_weight: String(Math.max(100, Math.round(input.pkg.weightKg * 1000))),
+    box_length: String(input.pkg.length),
+    box_breadth: String(input.pkg.breadth),
+    box_height: String(input.pkg.height),
+    order_date: input.orderDate.toISOString().slice(0, 19).replace('T', ' '),
+    ...(input.doorstepQc
+      ? {
+          quality_check: 1,
+          qc_checkurl: sanitizeShipwayMediaUrls(input.qcCheckUrls || []),
+        }
+      : {}),
+  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const r = await fetch(`${env.shipway.baseUrl}/Createreturns`, {
+      method: 'POST',
+      headers: {
+        Authorization: authHeader(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const data: Json = await r.json().catch(() => ({}));
+    console.log('[shipway] Createreturns response:', r.status, JSON.stringify(data));
+    if (!r.ok || data?.success === false || data?.success === 0) {
+      const errs = Array.isArray(data?.error)
+        ? data.error.join('; ')
+        : typeof data?.error === 'string' && data.error
+          ? data.error
+          : typeof data?.message === 'string'
+            ? data.message
+            : r.statusText;
+      throw new HttpError(502, `Shipway return: ${errs || 'failed to create return shipment'}`);
+    }
+    const retResp = data?.create_return_response;
+    if (retResp && (retResp.success === false || retResp.success === 0 || retResp.error === 1)) {
+      const retErr =
+        typeof retResp.message === 'string' && retResp.message
+          ? retResp.message
+          : Array.isArray(retResp.error)
+            ? retResp.error.join('; ')
+            : typeof data?.message === 'string'
+              ? data.message
+              : 'failed to create return in Shipway';
+      throw new HttpError(502, `Shipway return: ${retErr}`);
+    }
+    const awbResp = data?.awb_response;
+    const candidates: Json[] = [retResp, awbResp, data, data?.message, data?.response, data?.data].filter(
+      (x) => x && typeof x === 'object' && !Array.isArray(x),
+    );
+    const pick = (...keys: string[]) => {
+      for (const c of candidates) {
+        for (const k of keys) {
+          const v = c[k];
+          if (v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== '0') return String(v).trim();
+        }
+      }
+      return '';
+    };
+    const rmaNo = pick('rma_no', 'rma', 'return_id');
+    const awb = pick('AWB', 'awb', 'awb_code', 'return_awb');
+    const awbErr =
+      awbResp && !Array.isArray(awbResp) && awbResp.success === false
+        ? Array.isArray(awbResp.error)
+          ? awbResp.error.join('; ')
+          : typeof awbResp.error === 'string'
+            ? awbResp.error
+            : ''
+        : '';
+    if (!rmaNo && !awb) {
+      throw new HttpError(502, `Shipway return: ${awbErr || (typeof data?.message === 'string' ? data.message : 'No RMA or AWB returned')}`);
+    }
+    return {
+      rmaNo: rmaNo || input.orderNumber,
+      awb,
+      courier: pick('courier_name', 'carrier_name') || (pick('carrier_id') ? `Carrier #${pick('carrier_id')}` : ''),
+      labelUrl: pick('shipping_url', 'label_url', 'shipping_label'),
+      trackingUrl: pick('tracking_url', 'track_url'),
+      raw: data,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Cancels a scheduled return shipment on Shipway (`POST /Cancelreturnshipment/`). */
+export async function cancelReturnShipment(rmaNo: string, orderNumber: string): Promise<void> {
+  if (!shipwayLive()) return demo();
+  await call('POST', '/Cancelreturnshipment/', { rma_no: rmaNo, order_id: orderNumber });
+}
+
+/** Maps Shipway reverse-pickup status text to our fixed return status. */
+export function mapReturnCourierStatus(
+  status: string,
+): 'PICKUP_SCHEDULED' | 'OUT_FOR_PICKUP' | 'SHIPMENT_PICKED_UP' | 'IN_TRANSIT' | 'AT_WAREHOUSE' | 'PICKUP_QC_FAILED' | 'CANCELLED' | undefined {
+  const s = status.toUpperCase();
+  if (/QC.*FAIL|PICKUP.*FAIL.*QC|QUALITY.*FAIL/.test(s)) return 'PICKUP_QC_FAILED';
+  if (/CANCEL/.test(s)) return 'CANCELLED';
+  if (/RETURN.*DELIVERED|DELIVERED.*WAREHOUSE|DELIVERED|RECEIVED/.test(s)) return 'AT_WAREHOUSE';
+  if (/RETURN.*IN.*TRANSIT|IN TRANSIT|REACHED|HUB/.test(s)) return 'IN_TRANSIT';
+  if (/SHIPMENT.*PICKED.*UP|PICKED UP|PICKUP.*DONE|PICKUP.*COMPLETE/.test(s)) return 'SHIPMENT_PICKED_UP';
+  if (/OUT FOR PICKUP|OUT.*PICKUP|OFP/.test(s)) return 'OUT_FOR_PICKUP';
+  if (/PICKUP.*SCHEDULED|MANIFESTED|NEW|APPROVED/.test(s)) return 'PICKUP_SCHEDULED';
   return undefined;
 }

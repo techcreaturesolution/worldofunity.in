@@ -35,6 +35,7 @@ export const env = {
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   },
   shipway: {
+    authToken: (process.env.SHIPWAY_AUTH_TOKEN || '').replace(/^Basic\s+/i, '').trim(),
     email: process.env.SHIPWAY_EMAIL || '',
     licenseKey: process.env.SHIPWAY_LICENSE_KEY || '',
     baseUrl: (process.env.SHIPWAY_BASE_URL || 'https://app.shipway.com/api').replace(/\/+$/, ''),
@@ -52,7 +53,7 @@ export const env = {
 };
 
 export const razorpayLive = () => Boolean(env.razorpay.keyId && env.razorpay.keySecret);
-export const shipwayLive = () => Boolean(env.shipway.email && env.shipway.licenseKey);
+export const shipwayLive = () => Boolean(env.shipway.authToken || (env.shipway.email && env.shipway.licenseKey));
 export const cloudinaryLive = () => Boolean(env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret);
 
 export function assertSecureConfig() {

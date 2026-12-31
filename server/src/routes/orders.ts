@@ -97,7 +97,10 @@ r.get('/:id', async (req, res) => {
   res.json({
     order,
     canCancel: ['pending_payment', 'placed', 'confirmed'].includes(order.status) && !order.shipment?.awb,
-    canReturn: order.status === 'delivered' && deliveredDaysAgo <= (s.returnWindowDays || 0),
+    canReturn:
+      order.status === 'delivered' &&
+      order.paymentMethod !== 'cod' &&
+      deliveredDaysAgo <= (s.returnWindowDays || 0),
     canRetryPayment: order.status === 'pending_payment',
   });
 });

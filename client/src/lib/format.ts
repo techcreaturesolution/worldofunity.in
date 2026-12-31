@@ -29,6 +29,23 @@ export const STATUS_COLOURS: Record<string, string> = {
   failed: 'bg-red-100 text-red-800',
   refunded: 'bg-rose-100 text-rose-800',
   partially_refunded: 'bg-rose-100 text-rose-800',
+  REQUESTED: 'bg-amber-100 text-amber-800',
+  APPROVING: 'bg-blue-100 text-blue-800',
+  REJECTED: 'bg-red-100 text-red-800',
+  PICKUP_SCHEDULED: 'bg-indigo-100 text-indigo-800',
+  OUT_FOR_PICKUP: 'bg-violet-100 text-violet-800',
+  SHIPMENT_PICKED_UP: 'bg-cyan-100 text-cyan-800',
+  IN_TRANSIT: 'bg-sky-100 text-sky-800',
+  AT_WAREHOUSE: 'bg-teal-100 text-teal-800',
+  QC_PASSED: 'bg-emerald-100 text-emerald-800',
+  QC_FAILED: 'bg-red-100 text-red-800',
+  PICKUP_QC_FAILED: 'bg-orange-100 text-orange-800',
+  SENDING_BACK: 'bg-amber-100 text-amber-800',
+  SENT_BACK: 'bg-slate-200 text-slate-700',
+  REFUNDING: 'bg-blue-100 text-blue-800',
+  REFUNDED: 'bg-green-100 text-green-800',
+  CANCELLED: 'bg-slate-200 text-slate-600',
+  CLOSED: 'bg-slate-200 text-slate-700',
 };
 
 export const INDIAN_STATES = [

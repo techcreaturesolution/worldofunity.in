@@ -188,13 +188,42 @@ r.get('/:id/couriers', shipping, async (req, res) => {
 
 r.post('/:id/ship', shipping, async (req, res) => {
   const body = z
-    .object({ courierId: z.number().int().optional(), length: z.number().min(0.5).optional(), breadth: z.number().min(0.5).optional(), height: z.number().min(0.5).optional(), weightKg: z.number().min(0.05).optional(), schedulePickup: z.boolean().default(true) })
+    .object({
+      autoGenerateAWB: z.boolean().default(true),
+      carrier_id: z.number().int().positive().optional(),
+      warehouse_id: z.union([z.string().trim().min(1), z.number().int().positive()]).optional(),
+      return_warehouse_id: z.union([z.string().trim().min(1), z.number().int().positive()]).optional(),
+      courierId: z.number().int().positive().optional(),
+      length: z.number().min(0.5).optional(),
+      breadth: z.number().min(0.5).optional(),
+      height: z.number().min(0.5).optional(),
+      weightKg: z.number().min(0.05).optional(),
+      schedulePickup: z.boolean().default(true),
+    })
     .parse(req.body);
   const order = await load(req.params.id);
   if (order.channel !== 'online') throw new HttpError(400, 'Only online orders are shipped');
   if (!['placed', 'confirmed', 'packed'].includes(order.status)) throw new HttpError(400, `Cannot ship an order that is ${order.status}`);
   if (order.shipment?.awb) throw new HttpError(400, 'AWB already assigned');
-  const loc = await pickupFor(order);
+
+  const loc = await Location.findById(order.location);
+  if (!loc) throw new HttpError(400, 'Fulfilment location missing');
+
+  const autoGenerateAWB = body.autoGenerateAWB;
+  const resolvedCarrierId = body.carrier_id ?? body.courierId;
+  const resolvedWarehouseId = body.warehouse_id ?? (loc.shipwayWarehouseId || env.shipway.warehouseId || undefined);
+  const resolvedReturnWarehouseId = body.return_warehouse_id ?? resolvedWarehouseId;
+
+  if (autoGenerateAWB && shipwayLive()) {
+    const missing: string[] = [];
+    if (!resolvedCarrierId) missing.push('carrier_id');
+    if (!resolvedWarehouseId) missing.push('warehouse_id');
+    if (!resolvedReturnWarehouseId) missing.push('return_warehouse_id');
+    if (missing.length) {
+      throw new HttpError(400, `Missing required field(s) for Auto AWB: ${missing.join(', ')}`);
+    }
+  }
+
   const prods = await Product.find({ _id: { $in: order.items.map((i) => i.product) } }, 'dimensions').lean();
   const pkg = {
     length: body.length || Math.max(...prods.map((p) => p.dimensions?.length || 20)),
@@ -203,32 +232,108 @@ r.post('/:id/ship', shipping, async (req, res) => {
     weightKg: body.weightKg || order.shipment?.weightKg || 0.5,
   };
   const customer = order.user ? await User.findById(order.user, 'email').lean() : null;
+
+  // Case B: Push order only (without AWB) — strictly omits carrier_id, warehouse_id, return_warehouse_id.
+  if (!autoGenerateAWB) {
+    const pushed = await createShipment(
+      order,
+      { nickname: loc.name },
+      pkg,
+      customer?.email || '',
+      undefined,
+      { autoGenerateAWB: false },
+    );
+    order.set({
+      'shipment.provider': 'shipway',
+      'shipment.providerOrderId': pushed.providerOrderId,
+      'shipment.shipmentId': pushed.shipmentId,
+      'shipment.weightKg': pkg.weightKg,
+      'shipment.status': 'ORDER PUSHED',
+    });
+    order.timeline.push({
+      status: 'note',
+      note: `Order pushed to Shipway (without AWB) · Ref ${pushed.providerOrderId}`,
+      at: new Date(),
+      by: req.user._id,
+    });
+    await order.save();
+    await audit(req, 'shipment.push', 'Order', order._id, `${order.number}: pushed to Shipway without AWB (${pushed.providerOrderId})`);
+    return res.json({
+      order,
+      autoGenerateAWB: false,
+      message: `Order ${order.number} pushed to Shipway (New / Unassigned) without AWB.`,
+    });
+  }
+
+  // Case A: Auto AWB & label generation — includes carrier_id, warehouse_id, and return_warehouse_id.
   let createdAwb = '';
   let createdLabelUrl = '';
   let createdCourier = '';
-  if (!order.shipment?.shipmentId) {
-    // Omit courierId to let Shipway auto-assign its recommended/priority courier.
-    const created = await createShipment(order, { nickname: loc.name, warehouseId: loc.shipwayWarehouseId || undefined }, pkg, customer?.email || '', body.courierId);
+  let createdAwbError = '';
+  let calledCreate = false;
+  // In live mode, Shipway POST /v2orders always expects the full order payload (never a partial {order_id, carrier_id} retry).
+  if (shipwayLive() || !order.shipment?.shipmentId) {
+    calledCreate = true;
+    const created = await createShipment(
+      order,
+      { nickname: loc.name, warehouseId: resolvedWarehouseId, returnWarehouseId: resolvedReturnWarehouseId },
+      pkg,
+      customer?.email || '',
+      resolvedCarrierId,
+      { autoGenerateAWB: true },
+    );
     order.set({ 'shipment.provider': 'shipway', 'shipment.providerOrderId': created.providerOrderId, 'shipment.shipmentId': created.shipmentId, 'shipment.weightKg': pkg.weightKg });
     createdAwb = created.awb || '';
     createdLabelUrl = created.labelUrl || '';
     createdCourier = created.courier || '';
+    createdAwbError = created.awbError || '';
     await order.save();
   }
-  const awb = createdAwb ? { awb: createdAwb, courier: createdCourier || order.shipment?.courier || 'Shipway Auto' } : await assignAwb(order.shipment!.shipmentId!, body.courierId);
-  order.set({ 'shipment.awb': awb.awb, 'shipment.courier': awb.courier, 'shipment.status': 'AWB ASSIGNED', 'shipment.trackingUrl': order.shipment?.trackingUrl || '' });
-  if (body.schedulePickup) {
-    await schedulePickup(order.shipment!.shipmentId!);
-    order.set('shipment.pickupScheduled', true);
+  // Never call POST /v2orders a second time in live mode right after createShipment (prevents duplicate shipments / wallet charges).
+  if (calledCreate && shipwayLive() && !createdAwb) {
+    throw new HttpError(
+      502,
+      createdAwbError
+        ? `Order pushed to Shipway, but AWB failed: ${createdAwbError}`
+        : 'Order pushed to Shipway, but no AWB was returned. Check the Shipway dashboard and server logs before retrying.',
+    );
   }
-  order.set('shipment.labelUrl', createdLabelUrl || (await generateLabel(order.shipment!.shipmentId!).catch(() => '')));
+  const awb = createdAwb ? { awb: createdAwb, courier: createdCourier || order.shipment?.courier || 'Shipway Auto' } : await assignAwb(order.shipment!.shipmentId!, resolvedCarrierId);
+  order.set({
+    'shipment.awb': awb.awb,
+    'shipment.courier': awb.courier,
+    'shipment.status': 'AWB ASSIGNED',
+    'shipment.trackingUrl': order.shipment?.trackingUrl || '',
+    'shipment.labelUrl': createdLabelUrl || (await generateLabel(order.shipment!.shipmentId!).catch(() => '')),
+  });
   if (['placed', 'confirmed'].includes(order.status)) {
     order.status = 'packed';
     order.timeline.push({ status: 'packed', note: `Courier ${awb.courier}, AWB ${awb.awb}`, at: new Date(), by: req.user._id });
   }
   await order.save();
-  await audit(req, 'shipment.create', 'Order', order._id, `${order.number}: ${awb.courier} ${awb.awb}`);
-  res.json({ order });
+  let pickupError = '';
+  if (body.schedulePickup) {
+    try {
+      await schedulePickup(order.shipment!.shipmentId!);
+      order.set('shipment.pickupScheduled', true);
+      await order.save();
+    } catch (e) {
+      pickupError = (e as Error).message || 'Pickup scheduling failed';
+      console.error('[shipway] manifest/pickup failed', order.number, pickupError);
+      order.timeline.push({ status: 'note', note: `Pickup scheduling failed: ${pickupError}`, at: new Date(), by: req.user._id });
+      await order.save();
+    }
+  }
+  await audit(req, 'shipment.create', 'Order', order._id, `${order.number}: ${awb.courier} ${awb.awb}${pickupError ? ` (pickup failed: ${pickupError})` : ''}`);
+  res.json({
+    order,
+    autoGenerateAWB: true,
+    awb: awb.awb,
+    courier: awb.courier,
+    labelUrl: order.shipment?.labelUrl || '',
+    message: `Shipment booked and AWB ${awb.awb} generated in Shipway.`,
+    ...(pickupError ? { pickupError } : {}),
+  });
 });
 
 r.post('/:id/pickup', shipping, async (req, res) => {

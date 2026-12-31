@@ -18,11 +18,13 @@ import adminCatalogRoutes from './routes/adminCatalog.js';
 import adminInventoryRoutes from './routes/adminInventory.js';
 import adminMiscRoutes from './routes/adminMisc.js';
 import adminOrderRoutes from './routes/adminOrders.js';
+import adminReturnRoutes from './routes/adminReturns.js';
 import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
 import orderRoutes from './routes/orders.js';
 import posRoutes from './routes/pos.js';
-import { courierWebhook, razorpayWebhook } from './routes/webhooks.js';
+import returnRoutes from './routes/returns.js';
+import { courierWebhook, razorpayWebhook, shipwayWebhook } from './routes/webhooks.js';
 
 export function createApp() {
   const app = express();
@@ -44,8 +46,9 @@ export function createApp() {
   );
   app.post('/api/webhooks/razorpay', express.raw({ type: '*/*', limit: '1mb' }), razorpayWebhook);
   app.use(express.json({ limit: '2mb' }));
-  // Courier tracking webhook endpoint (Shipway).
+  // Courier tracking webhook endpoints (Shipway forward & reverse returns).
   app.post('/api/webhooks/courier', courierWebhook);
+  app.post('/api/webhooks/shipway', shipwayWebhook);
   if (env.nodeEnv !== 'test') app.use(morgan('dev'));
   app.use('/uploads', express.static(uploadRoot, { maxAge: '30d', fallthrough: false }));
 
@@ -60,6 +63,7 @@ export function createApp() {
   api.use('/shop', catalogRoutes);
   api.use('/account', requireAuth, requireCustomer, accountRoutes);
   api.use('/orders', requireAuth, requireCustomer, orderRoutes);
+  api.use('/returns', requireAuth, requireCustomer, returnRoutes);
   const invalidateShopOnWrite = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.on('finish', () => {
@@ -73,6 +77,7 @@ export function createApp() {
   };
   api.use('/admin/catalog', requireAuth, requireStaff, invalidateShopOnWrite, adminCatalogRoutes);
   api.use('/admin/orders', requireAuth, requireStaff, adminOrderRoutes);
+  api.use('/admin/returns', requireAuth, requireStaff, adminReturnRoutes);
   api.use('/admin/inventory', requireAuth, requireStaff, invalidateShopOnWrite, adminInventoryRoutes);
   api.use('/admin/pos', requireAuth, requireStaff, posRoutes);
   api.use('/admin', requireAuth, requireStaff, invalidateShopOnWrite, adminMiscRoutes);

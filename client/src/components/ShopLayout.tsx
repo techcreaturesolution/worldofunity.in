@@ -361,7 +361,6 @@ export default function ShopLayout() {
                 {[
                   ['/page/about', 'About Us'],
                   ['/stores', 'Contact Us'],
-                  ['/page/shipping', 'Shipping Policy'],
                   ['/page/returns', 'Refund & Returns'],
                   ['/page/privacy', 'Privacy Policy'],
                   ['/page/terms', 'Terms & Conditions'],

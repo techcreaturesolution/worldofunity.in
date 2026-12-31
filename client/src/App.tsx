@@ -21,6 +21,8 @@ const ResetPassword = lazy(() => import('./pages/shop/Auth').then((m) => ({ defa
 const AccountLayout = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.AccountLayout })));
 const MyOrders = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.MyOrders })));
 const MyOrder = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.MyOrder })));
+const MyReturns = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.MyReturns })));
+const MyReturnDetail = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.MyReturnDetail })));
 const Addresses = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.Addresses })));
 const Wishlist = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.Wishlist })));
 const Profile = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.Profile })));
@@ -37,6 +39,8 @@ const Stock = lazy(() => import('./pages/admin/Inventory').then((m) => ({ defaul
 const Transfers = lazy(() => import('./pages/admin/Inventory').then((m) => ({ default: m.Transfers })));
 const OrderDetail = lazy(() => import('./pages/admin/Orders').then((m) => ({ default: m.OrderDetail })));
 const OrderList = lazy(() => import('./pages/admin/Orders').then((m) => ({ default: m.OrderList })));
+const ReturnDetail = lazy(() => import('./pages/admin/Returns').then((m) => ({ default: m.ReturnDetail })));
+const ReturnList = lazy(() => import('./pages/admin/Returns').then((m) => ({ default: m.ReturnList })));
 const PosBilling = lazy(() => import('./pages/admin/Pos').then((m) => ({ default: m.PosBilling })));
 const PosSale = lazy(() => import('./pages/admin/Pos').then((m) => ({ default: m.PosSale })));
 const PosSales = lazy(() => import('./pages/admin/Pos').then((m) => ({ default: m.PosSales })));
@@ -74,6 +78,8 @@ export default function App() {
           <Route index element={<MyOrders />} />
           <Route path="orders" element={<MyOrders />} />
           <Route path="orders/:id" element={<MyOrder />} />
+          <Route path="returns" element={<MyReturns />} />
+          <Route path="returns/:id" element={<MyReturnDetail />} />
           <Route path="addresses" element={<Addresses />} />
           <Route path="wishlist" element={<Wishlist />} />
           <Route path="profile" element={<Profile />} />
@@ -84,6 +90,8 @@ export default function App() {
         <Route path="reports" element={<Reports />} />
         <Route path="orders" element={<OrderList />} />
         <Route path="orders/:id" element={<OrderDetail />} />
+        <Route path="returns" element={<ReturnList />} />
+        <Route path="returns/:id" element={<ReturnDetail />} />
         <Route path="shipments" element={<OrderList shipments />} />
         <Route path="customers" element={<Customers />} />
         <Route path="customers/:id" element={<CustomerDetail />} />

@@ -101,7 +101,7 @@ function TermsPolicyContent({
         <h2 className="text-xl font-extrabold tracking-tight text-slate-900">6. Returns &amp; Refunds</h2>
         <p>
           Please refer to our{' '}
-          <Link to="/policy/returns" className="font-semibold text-[#C6522C] hover:underline">
+          <Link to="/page/returns" className="font-semibold text-[#C6522C] hover:underline">
             Refund &amp; Return Policy
           </Link>{' '}
           for complete details regarding returns, exchanges, and refunds.
@@ -144,7 +144,7 @@ function TermsPolicyContent({
         <h2 className="text-xl font-extrabold tracking-tight text-slate-900">11. Privacy Policy</h2>
         <p>
           Your use of this website is also governed by our{' '}
-          <Link to="/policy/privacy" className="font-semibold text-[#C6522C] hover:underline">
+          <Link to="/page/privacy" className="font-semibold text-[#C6522C] hover:underline">
             Privacy Policy
           </Link>
           .
